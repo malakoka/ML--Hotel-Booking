@@ -3,6 +3,7 @@ import json
 import argparse
 from time import perf_counter
 import pandas as pd  # to read CSV files
+import numpy as np
 import matplotlib.pyplot as plt  # for comparison plots
 from sklearn.pipeline import Pipeline
 from sklearn.naive_bayes import GaussianNB
@@ -16,11 +17,13 @@ from sklearn.model_selection import (
 )
 from sklearn.metrics import (
     confusion_matrix,
+    ConfusionMatrixDisplay,
     precision_score,
     recall_score,
     accuracy_score,
     f1_score,
     roc_auc_score,
+    RocCurveDisplay,
 )
 from sklearn.preprocessing import FunctionTransformer
 from scipy.sparse import issparse
@@ -256,6 +259,327 @@ def show_baseline_comparison():
     plt.show()
 
 
+# Compare baseline and tuned classification performance.
+def compare_models():
+    rows = []
+
+    for name in ["gnb", "logistic", "rf"]:
+
+        with open(OUTPUT_DIR / f"{name}_cv.json") as file:
+            cv_results = json.load(file)
+
+        for stage in ["baseline", "tuned"]:
+
+            with open(OUTPUT_DIR / f"{name}_{stage}.json") as file:
+                results = json.load(file)
+
+            cv_f1 = (
+                cv_results["f1"]["mean"]
+                if stage == "baseline"
+                else results["best_cv_f1"]
+            )
+
+            rows.append(
+                {
+                    "model": name,
+                    "stage": stage,
+                    "accuracy": results["accuracy"],
+                    "precision": results["precision"],
+                    "recall": results["recall"],
+                    "f1": results["f1"],
+                    "roc_auc": results["roc_auc"],
+                    "cv_f1": cv_f1,
+                }
+            )
+
+    comparison = pd.DataFrame(rows)
+
+    print(comparison.round(4).to_string(index=False))
+    comparison = pd.DataFrame(rows)
+
+    print(comparison.round(4).to_string(index=False))
+
+    return comparison
+
+
+# Visualize baseline and tuned classification performance.
+def show_tuned_comparison():
+    comparison = compare_models()
+
+    metrics = ["accuracy", "precision", "recall", "f1", "roc_auc"]
+
+    fig, axes = plt.subplots(2, 3, figsize=(15, 9))
+
+    for metric, ax in zip(metrics, axes.flat):
+
+        data = comparison.pivot(
+            index="model",
+            columns="stage",
+            values=metric,
+        )
+
+        data.plot(kind="bar", ax=ax, rot=0)
+
+        ax.set_title(metric.replace("_", " ").upper())
+        ax.set_ylabel("Score")
+        ax.set_ylim(0, 1.15)
+        ax.set_xlabel("")
+        ax.grid(axis="y", alpha=0.3)
+
+        for container in ax.containers:
+            ax.bar_label(container, fmt="%.3f", fontsize=9)
+
+    axes.flat[-1].axis("off")
+
+    fig.suptitle("Baseline vs. Tuned Classification Performance")
+    plt.tight_layout()
+    plt.show()
+
+
+# Display baseline and tuned confusion matrices.
+def show_confusion_matrices():
+
+    fig, axes = plt.subplots(2, 3, figsize=(15, 9))
+
+    for col, name in enumerate(["gnb", "logistic", "rf"]):
+
+        for row, stage in enumerate(["baseline", "tuned"]):
+
+            with open(OUTPUT_DIR / f"{name}_{stage}.json") as file:
+                results = json.load(file)
+
+            display = ConfusionMatrixDisplay(
+                confusion_matrix=np.array(results["confusion_matrix"]),
+                display_labels=["Not canceled", "Canceled"],
+            )
+
+            display.plot(
+                ax=axes[row, col],
+                cmap="Blues",
+                colorbar=False,
+                values_format="d",
+            )
+
+            axes[row, col].set_title(f"{name.upper()} - {stage.capitalize()}")
+
+    fig.suptitle("Classification Confusion Matrices")
+    plt.tight_layout()
+    plt.show()
+
+
+# Compare ROC curves for baseline and tuned classifiers.
+def show_roc_curves():
+
+    X_train, y_train = load_partition("train")
+    X_valid, y_valid = load_partition("validation")
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 6))
+
+    for ax, stage in zip(axes, ["baseline", "tuned"]):
+
+        for name, model in get_baseline_models().items():
+
+            pipeline = build_pipeline(model)
+
+            if stage == "tuned":
+                with open(OUTPUT_DIR / f"{name}_tuned.json") as file:
+                    results = json.load(file)
+
+                pipeline.set_params(**results["best_parameters"])
+
+            pipeline.fit(X_train, y_train)
+
+            RocCurveDisplay.from_estimator(
+                pipeline,
+                X_valid,
+                y_valid,
+                name=name.upper(),
+                ax=ax,
+            )
+
+        ax.plot([0, 1], [0, 1], "k--", label="Random classifier")
+        ax.set_title(f"{stage.capitalize()} ROC Curves")
+        ax.grid(alpha=0.3)
+        ax.legend(loc="lower right")
+
+    fig.suptitle("Classification ROC Curve Comparison")
+    plt.tight_layout()
+    plt.show()
+
+
+# Visualize hyperparameter search results for each classifier.
+def show_tuning_results():
+
+    def load_search(name):
+        with open(OUTPUT_DIR / f"{name}_tuned.json") as file:
+            results = json.load(file)
+
+        return results, pd.DataFrame(results["search_results"])
+
+    # ---------- Gaussian Naive Bayes ----------
+
+    results, data = load_search("gnb")
+
+    data["var_smoothing"] = data["parameters"].map(lambda p: p["model__var_smoothing"])
+
+    data = data.sort_values("var_smoothing")
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    ax.errorbar(
+        data["var_smoothing"],
+        data["mean_cv_f1"],
+        yerr=data["std_cv_f1"],
+        marker="o",
+        capsize=4,
+    )
+
+    ax.scatter(
+        results["best_parameters"]["model__var_smoothing"],
+        results["best_cv_f1"],
+        color="seagreen",
+        marker="*",
+        s=180,
+        zorder=5,
+        label="Best configuration",
+    )
+
+    ax.set_xscale("log")
+    ax.set_xlabel("Variance smoothing")
+    ax.set_ylabel("Mean CV F1-score")
+    ax.set_title("Gaussian Naive Bayes — Variance Smoothing")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    fig.tight_layout()
+
+    # ---------- Logistic Regression ----------
+
+    results, data = load_search("logistic")
+
+    data["C"] = data["parameters"].map(lambda p: p["model__C"])
+
+    data["class_weight"] = data["parameters"].map(
+        lambda p: str(p["model__class_weight"])
+    )
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    for weight in ["None", "balanced"]:
+
+        subset = data[data["class_weight"] == weight]
+        subset = subset.sort_values("C")
+
+        ax.errorbar(
+            subset["C"],
+            subset["mean_cv_f1"],
+            yerr=subset["std_cv_f1"],
+            marker="o",
+            capsize=4,
+            label=f"Class weight: {weight}",
+        )
+
+    ax.scatter(
+        results["best_parameters"]["model__C"],
+        results["best_cv_f1"],
+        color="seagreen",
+        marker="*",
+        s=180,
+        zorder=5,
+        label="Best configuration",
+    )
+
+    ax.set_xscale("log")
+    ax.set_xlabel("Regularization parameter C")
+    ax.set_ylabel("Mean CV F1-score")
+    ax.set_title("Logistic Regression — Hyperparameter Search")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    fig.tight_layout()
+
+    # ---------- Random Forest ----------
+
+    results, data = load_search("rf")
+
+    parameters = {
+        "n_estimators": "Number of trees",
+        "max_depth": "Maximum tree depth",
+        "min_samples_leaf": "Minimum samples per leaf",
+        "max_features": "Maximum features per split",
+        "class_weight": "Class weighting",
+    }
+
+    fig, axes = plt.subplots(
+        2,
+        3,
+        figsize=(14, 8),
+        sharey=True,
+    )
+
+    for ax, (parameter, label) in zip(axes.flat, parameters.items()):
+
+        key = f"model__{parameter}"
+
+        values = data["parameters"].map(lambda p: str(p[key]))
+
+        categories = [str(v) for v in results["search_space"][key]]
+
+        for i, category in enumerate(categories):
+
+            subset = data[values == category]
+
+            if subset.empty:
+                continue
+
+            offsets = (
+                np.linspace(-0.15, 0.15, len(subset))
+                if len(subset) > 1
+                else np.zeros(1)
+            )
+
+            x = i + offsets
+
+            ax.scatter(
+                x,
+                subset["mean_cv_f1"],
+                color="steelblue",
+                alpha=0.7,
+            )
+
+            best = (
+                subset["parameters"]
+                .map(lambda p: p == results["best_parameters"])
+                .to_numpy(dtype=bool)
+            )
+
+            ax.scatter(
+                x[best],
+                subset.loc[best, "mean_cv_f1"],
+                color="seagreen",
+                marker="*",
+                s=150,
+                zorder=5,
+            )
+
+        ax.set_xticks(range(len(categories)))
+        ax.set_xticklabels(categories)
+        ax.set_title(label)
+        ax.set_ylabel("Mean CV F1-score")
+        ax.grid(axis="y", alpha=0.3)
+
+    axes.flat[-1].axis("off")
+
+    fig.suptitle(
+        "Random Forest — Hyperparameter Search\n"
+        "Green star: Best tested configuration"
+    )
+
+    fig.tight_layout()
+
+    plt.show()
+
+
 # Baseline classifiers and their initial configurations.
 def get_baseline_models():
     return {
@@ -413,6 +737,11 @@ def main():
             "tune-gnb",
             "tune-logistic",
             "tune-rf",
+            "compare",
+            "plot-tuned",
+            "plot-cm",
+            "plot-roc",
+            "plot-search",
         ],
         nargs="?",
         default="baseline",
@@ -450,6 +779,16 @@ def main():
             get_rf_search_space(),
             method="random",
         )
+    elif args.command == "compare":
+        compare_models()
+    elif args.command == "plot-tuned":
+        show_tuned_comparison()
+    elif args.command == "plot-cm":
+        show_confusion_matrices()
+    elif args.command == "plot-roc":
+        show_roc_curves()
+    elif args.command == "plot-search":
+        show_tuning_results()
 
 
 if __name__ == "__main__":
