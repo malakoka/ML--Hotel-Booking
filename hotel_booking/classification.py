@@ -8,7 +8,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.naive_bayes import GaussianNB
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import StratifiedGroupKFold, cross_validate
+from sklearn.model_selection import (
+    StratifiedGroupKFold,
+    cross_validate,
+    GridSearchCV,
+    RandomizedSearchCV,
+)
 from sklearn.metrics import (
     confusion_matrix,
     precision_score,
@@ -166,6 +171,44 @@ def evaluate_cross_validation(model, X, y, splits):
     return results
 
 
+# Optimize classifier hyperparameters using grid search.
+def tune_with_grid_search(model, param_grid, X, y, splits):
+    search = GridSearchCV(
+        estimator=build_pipeline(model),
+        param_grid=param_grid,
+        scoring="f1",
+        cv=splits,
+        n_jobs=1,
+        refit=True,
+        error_score="raise",
+        verbose=1,
+    )
+
+    search.fit(X, y)
+
+    return search
+
+
+# Optimize classifier hyperparameters using randomized search.
+def tune_with_random_search(model, param_grid, X, y, splits):
+    search = RandomizedSearchCV(
+        estimator=build_pipeline(model),
+        param_distributions=param_grid,
+        n_iter=20,
+        scoring="f1",
+        cv=splits,
+        random_state=42,
+        n_jobs=1,
+        refit=True,
+        error_score="raise",
+        verbose=1,
+    )
+
+    search.fit(X, y)
+
+    return search
+
+
 # Saves classification evaluation results to a JSON file.
 def save_results(results, filename):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -219,6 +262,30 @@ def get_baseline_models():
         "gnb": GaussianNB(),
         "logistic": LogisticRegression(max_iter=1000),
         "rf": RandomForestClassifier(random_state=42, n_jobs=-1),
+    }
+
+
+# Hyperparameter search space for Gaussian Naive Bayes.
+def get_gnb_search_space():
+    return {"model__var_smoothing": [10.0**i for i in range(-9, 1)]}
+
+
+# Hyperparameter search space for Logistic Regression.
+def get_logistic_search_space():
+    return {
+        "model__C": [0.001, 0.01, 0.1, 1, 10, 100],
+        "model__class_weight": [None, "balanced"],
+    }
+
+
+# Hyperparameter search space for Random Forest.
+def get_rf_search_space():
+    return {
+        "model__n_estimators": [100, 200, 300],
+        "model__max_depth": [10, 20, 30, None],
+        "model__min_samples_leaf": [1, 2, 5, 10],
+        "model__max_features": ["sqrt", "log2", 0.3],
+        "model__class_weight": [None, "balanced"],
     }
 
 
@@ -276,6 +343,61 @@ def run_cross_validation():
         save_results(results, f"{name}_cv.json")
 
 
+# Run Gaussian Naive Bayes hyperparameter optimization.
+def run_tuning(name, model, param_grid, method="grid"):
+    X, y = load_partition("train")
+    groups = load_training_groups()
+    splits = create_cv_splits(X, y, groups)
+
+    start_time = perf_counter()
+
+    if method == "grid":
+        search = tune_with_grid_search(model, param_grid, X, y, splits)
+
+    elif method == "random":
+        search = tune_with_random_search(model, param_grid, X, y, splits)
+
+    else:
+        raise ValueError(f"Unknown search method: {method}")
+
+    tuning_time = perf_counter() - start_time
+
+    print("Best parameters:", search.best_params_)
+    print("Best CV F1-score:", search.best_score_)
+    print(f"Tuning time: {tuning_time:.3f} seconds")
+    # Evaluate the optimized model on the original validation set.
+    X_valid, y_valid = load_partition("validation")
+
+    results = evaluate_model(search.best_estimator_, X_valid, y_valid)
+
+    print(f"\nTuned {name.upper()}:")
+
+    for metric, value in results.items():
+        print(f"{metric}: {value}")
+        # Record optimization results and configuration.
+    results["best_parameters"] = search.best_params_
+    results["best_cv_f1"] = float(search.best_score_)
+    results["search_space"] = param_grid
+    results["tuning_time_seconds"] = tuning_time
+    results["optimization_metric"] = "f1"
+    results["optimization_method"] = method
+
+    results["search_results"] = [
+        {
+            "parameters": params,
+            "mean_cv_f1": float(mean),
+            "std_cv_f1": float(std),
+        }
+        for params, mean, std in zip(
+            search.cv_results_["params"],
+            search.cv_results_["mean_test_score"],
+            search.cv_results_["std_test_score"],
+        )
+    ]
+
+    save_results(results, f"{name}_tuned.json")
+
+
 # Command-line interface for classification experiments.
 def main():
     parser = argparse.ArgumentParser(
@@ -284,7 +406,14 @@ def main():
 
     parser.add_argument(
         "command",
-        choices=["baseline", "plot", "cv"],
+        choices=[
+            "baseline",
+            "plot",
+            "cv",
+            "tune-gnb",
+            "tune-logistic",
+            "tune-rf",
+        ],
         nargs="?",
         default="baseline",
         help="Classification experiment to execute",
@@ -300,6 +429,27 @@ def main():
 
     elif args.command == "cv":
         run_cross_validation()
+    elif args.command == "tune-gnb":
+        run_tuning(
+            "gnb",
+            get_baseline_models()["gnb"],
+            get_gnb_search_space(),
+        )
+
+    elif args.command == "tune-logistic":
+        run_tuning(
+            "logistic",
+            get_baseline_models()["logistic"],
+            get_logistic_search_space(),
+        )
+
+    elif args.command == "tune-rf":
+        run_tuning(
+            "rf",
+            get_baseline_models()["rf"],
+            get_rf_search_space(),
+            method="random",
+        )
 
 
 if __name__ == "__main__":
