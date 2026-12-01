@@ -148,6 +148,8 @@ def evaluate_cross_validation(model, X, y, splits):
         "recall",
         "f1",
         "roc_auc",
+        "balanced_accuracy",
+        "matthews_corrcoef",
     ]
 
     scores = cross_validate(
@@ -300,6 +302,70 @@ def compare_models():
     print(comparison.round(4).to_string(index=False))
 
     return comparison
+
+
+# Compare cross-validation results across all configurations.
+def compare_cv_results():
+
+    metrics = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc",
+        "balanced_accuracy",
+        "matthews_corrcoef",
+    ]
+
+    rows = []
+
+    for name in ["gnb", "logistic", "rf"]:
+
+        for stage in ["baseline", "tuned"]:
+
+            filename = (
+                f"{name}_cv.json" if stage == "baseline" else f"{name}_tuned_cv.json"
+            )
+
+            with open(OUTPUT_DIR / filename) as file:
+                results = json.load(file)
+
+            row = {"model": name, "stage": stage}
+
+            for metric in metrics:
+                mean = results[metric]["mean"]
+                std = results[metric]["std"]
+
+                row[metric] = f"{mean:.4f} +/- {std:.4f}"
+
+            rows.append(row)
+
+    comparison = pd.DataFrame(rows)
+
+    print(comparison.to_string(index=False))
+
+    return comparison
+
+
+# Select the final classifier based on cross-validation F1.
+def select_final_model():
+
+    comparison = compare_models()
+
+    ranked = comparison.sort_values(
+        ["cv_f1", "f1"],
+        ascending=False,
+    )
+
+    best = ranked.iloc[0]
+
+    print("\nSelected classifier:")
+    print(f"Model: {best['model']}")
+    print(f"Stage: {best['stage']}")
+    print(f"Mean CV F1: {best['cv_f1']:.4f}")
+    print(f"Validation F1: {best['f1']:.4f}")
+
+    return best["model"], best["stage"]
 
 
 # Visualize baseline and tuned classification performance.
@@ -667,6 +733,35 @@ def run_cross_validation():
         save_results(results, f"{name}_cv.json")
 
 
+# Evaluate the selected tuned configurations across CV folds.
+def run_tuned_cross_validation():
+
+    X, y = load_partition("train")
+    groups = load_training_groups()
+    splits = create_cv_splits(X, y, groups)
+
+    for name, model in get_baseline_models().items():
+
+        with open(OUTPUT_DIR / f"{name}_tuned.json") as file:
+            tuning_results = json.load(file)
+
+        parameters = {
+            key.removeprefix("model__"): value
+            for key, value in tuning_results["best_parameters"].items()
+        }
+
+        model.set_params(**parameters)
+
+        print(f"\n{name.upper()} tuned cross-validation:")
+
+        results = evaluate_cross_validation(model, X, y, splits)
+
+        for metric, result in results.items():
+            print(f"{metric}: {result['mean']:.4f} " f"+/- {result['std']:.4f}")
+
+        save_results(results, f"{name}_tuned_cv.json")
+
+
 # Run Gaussian Naive Bayes hyperparameter optimization.
 def run_tuning(name, model, param_grid, method="grid"):
     X, y = load_partition("train")
@@ -742,6 +837,9 @@ def main():
             "plot-cm",
             "plot-roc",
             "plot-search",
+            "select",
+            "cv-tuned",
+            "compare-cv",
         ],
         nargs="?",
         default="baseline",
@@ -789,6 +887,12 @@ def main():
         show_roc_curves()
     elif args.command == "plot-search":
         show_tuning_results()
+    elif args.command == "select":
+        select_final_model()
+    elif args.command == "cv-tuned":
+        run_tuned_cross_validation()
+    elif args.command == "compare-cv":
+        compare_cv_results()
 
 
 if __name__ == "__main__":
