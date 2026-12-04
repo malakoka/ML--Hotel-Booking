@@ -37,12 +37,17 @@ def kprototypes(**parameters):
     return KPrototypes(**parameters)
 
 
+def neighbor_distances(matrix, min_samples):
+    neighbors = NearestNeighbors(n_neighbors=min_samples).fit(matrix)
+    distances, _ = neighbors.kneighbors(matrix)  # The explicit query includes the point itself.
+    return distances[:, -1]
+
+
 def dbscan_grid(matrix):
     """Derive positive eps candidates from the training k-neighbor distances."""
     for min_samples in (5, 10, 20):
-        neighbors = NearestNeighbors(n_neighbors=min_samples).fit(matrix)
-        distances, _ = neighbors.kneighbors(matrix)  # The explicit query includes the point itself.
-        radii = np.unique(np.quantile(distances[:, -1], (0.50, 0.65, 0.80, 0.90, 0.95)))
+        distances = neighbor_distances(matrix, min_samples)
+        radii = np.unique(np.quantile(distances, (0.50, 0.65, 0.80, 0.90, 0.95)))
         for eps in radii[radii > 0]:
             yield {"eps": float(eps), "min_samples": min_samples}
 

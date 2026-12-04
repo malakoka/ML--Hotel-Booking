@@ -13,6 +13,9 @@ The command prints the run directory containing the comparison table, complete
 trial report, and dendrogram. See [the clustering benchmark](docs/clustering_benchmark.md)
 for the search grids, scoring protocol, and single-method commands.
 
+Use the comparison report as input to the [Step 4 feature-sensitivity study](docs/clustering_sensitivity.md).
+It tests how feature weighting and removing `Babies` change the benchmark solutions.
+
 ## Milestone 1 clustering contribution
 
 The initial K-Means experiment is runnable with:
