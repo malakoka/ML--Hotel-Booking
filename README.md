@@ -65,7 +65,7 @@ requirements.txt pins the analysis library versions.
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
 New-Item -ItemType Directory -Force -Path data/raw | Out-Null
 Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booking-demand-Case-Study/master/H2.csv' -OutFile 'data/raw/H2.csv'
 .\.venv\Scripts\python.exe prepare.py
@@ -75,6 +75,14 @@ Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booki
 If an existing environment works, skip its creation. If the original H2.csv is
 already available, place it at data/raw/H2.csv and skip the download command.
 Do not replace it with a combined H1/H2 dataset or a differently cleaned version.
+
+The full test suite uses CatBoost from `requirements-regression.txt`. For
+development on `Clustering-Final`, install `requirements-clustering.txt` in the
+same environment to add `kmodes` for the planned K-Prototypes comparison.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-clustering.txt
+```
 
 Expected source: 79,330 records and 31 original columns.
 Expected SHA-256:
