@@ -79,5 +79,64 @@ encoded columns and placed 7,429 of its 8,000 bookings in one cluster. The two
 fit scopes use different rows and encodings, so the comparison across algorithms
 starts from the common sample and inspects cluster sizes alongside the scores.
 
-Baseline-versus-tuned comparisons for the individual algorithms belong to the
-next commits.
+## Six-method comparison
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-clustering.txt
+.\.venv\Scripts\python.exe -m hotel_booking.clustering_comparison
+```
+
+The command compares all six methods. For a targeted run, pass `--methods`
+followed by one or more of `kmeans`, `agglomerative`, `dbscan`, `gmm`,
+`kprototypes`, and `hdbscan`. Each run writes `comparison.csv`, `report.json`,
+and an agglomerative dendrogram when applicable to a new directory under
+`tmp/clustering-comparison`. `--output <directory>` changes the parent directory.
+
+| Method | Baseline | Tuning grid |
+|---|---|---|
+| K-Means | `k=3`, 10 restarts | `k=2–12` with 50 restarts |
+| Agglomerative | Ward linkage, `k=3` | Ward, average, and complete linkage with `k ∈ {2, 3, 4, 6, 8}` |
+| DBSCAN | `eps=0.5`, `min_samples=5` | `min_samples ∈ {5, 10, 20}` and the 50th, 65th, 80th, 90th, and 95th percentiles of its training neighbor distance, discarding zero and duplicate radii per setting |
+| Gaussian mixture | 3 components, diagonal covariance, `reg_covar=0.001`, 1 restart | 2, 3, 4, 6, or 8 components, diagonal, tied, or full covariance, `reg_covar ∈ {0.001, 0.01}`, 2 restarts |
+| K-Prototypes | `k=3`, automatic `gamma`, Cao initialization, 1 restart | `k ∈ {2, 3, 4, 6, 8}`, automatic `gamma` scaled by 0.5, 1, or 2, 2 restarts |
+| HDBSCAN | `min_cluster_size=50`, `min_samples=10`, excess-of-mass selection | `min_cluster_size ∈ {25, 50, 100, 200}`, `min_samples ∈ {5, 10, 20}`, excess-of-mass or leaf selection |
+
+The fit sample and score samples match the reference run. All methods use the
+same reference encoding for evaluation. K-Prototypes fits the numeric columns
+with the same transforms and receives imputed category names directly. DBSCAN
+neighbor distances include the query booking itself, consistent with its
+`min_samples` convention. The report includes every actual configuration and
+its fit time. The comparison lists each fixed baseline, the best eligible tuning
+trial, and which of the two settings screens higher. Initialization failures,
+undefined scores, and unconverged mixture fits remain in the report and are
+excluded from selection. The Gaussian mixture report records BIC, mean maximum
+posterior probability, and the fraction of validation bookings with maximum
+posterior below 0.8. [Scikit-learn clustering guide](https://scikit-learn.org/stable/modules/clustering.html) · [K-Prototypes implementation](https://github.com/nicodv/kmodes)
+
+Validation scores are recorded for the baseline and best eligible tuning trial
+for K-Means, Gaussian mixture, and K-Prototypes. Agglomerative, DBSCAN, and
+scikit-learn HDBSCAN report training scores. The dendrogram uses the selected
+agglomerative fit and truncates the tree to 25 leaves. These results screen
+settings on one sample before the separate stability and full-H2 stages.
+
+### H2 comparison results
+
+The full run completed 114 trials. It reproduced the earlier common-sample
+K-Means baseline and reused its fit and scoring row IDs.
+
+| Method | Baseline adjusted silhouette | Best tuning trial adjusted silhouette | Tuned coverage | Tuned clusters | Largest tuned cluster |
+|---|---:|---:|---:|---:|---:|
+| K-Means | 0.3455 | 0.2086 | 100.0% | 4 | 64.4% |
+| Agglomerative | 0.3455 | 0.7730 | 100.0% | 2 | 99.6% |
+| DBSCAN | -0.2175 | 0.1867 | 98.1% | 3 | 92.3% |
+| Gaussian mixture | 0.1953 | 0.3488 | 100.0% | 2 | 93.3% |
+| K-Prototypes | 0.1113 | 0.2068 | 100.0% | 4 | 63.1% |
+| HDBSCAN | -0.0203 | -0.0174 | 84.6% | 31 | 7.5% |
+
+The tuned Ward hierarchy achieved the highest numerical score by splitting the
+sample into all 35 bookings with babies and the other 7,965 bookings. The simple
+rule `Babies > 0` reproduces that split. K-Prototypes produced four less
+concentrated clusters with full coverage and an unseen-validation silhouette of
+0.2052. K-Means retained its `k=3` baseline under the screening rule even though
+the `k=4` tuning trial distributed the sample more evenly. DBSCAN tuning raised
+coverage from 52.5% to 98.1% and reduced the number of clusters from 347 to 3.

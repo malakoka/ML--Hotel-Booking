@@ -1,5 +1,18 @@
 # City Hotel (H2): preprocessing and exploratory analysis
 
+## Milestone 2 clustering comparison
+
+After preparing H2 and installing `requirements-clustering.txt`, run the six
+baseline and tuning comparisons from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m hotel_booking.clustering_comparison
+```
+
+The command prints the run directory containing the comparison table, complete
+trial report, and dendrogram. See [the clustering benchmark](docs/clustering_benchmark.md)
+for the search grids, scoring protocol, and single-method commands.
+
 ## Milestone 1 clustering contribution
 
 The initial K-Means experiment is runnable with:
