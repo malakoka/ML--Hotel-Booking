@@ -1,5 +1,47 @@
 # City Hotel (H2): preprocessing and exploratory analysis
 
+## Final clustering and inference
+
+The final segmentation is K-Means with three clusters, seed 42, ten restarts,
+and zero distance weight for Babies. The fit command applies this configuration
+and the historical three-cluster baseline to all 79,330 H2 bookings. Use the
+stability report from [Step 5](docs/clustering_stability.md), with its
+agreement table in the same directory.
+
+```powershell
+$stabilityReport = 'tmp/clustering-stability/<run-id>/report.json'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering_final fit --stability-report $stabilityReport
+
+$finalRun = 'artifacts/clustering/final/<run-id>'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering_final show --run $finalRun
+.\.venv\Scripts\python.exe -m hotel_booking.clustering_final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
+```
+
+Use the run directory printed by fit when setting the final run path. For new
+bookings, supply a CSV with the source column names in the preprocessing
+whitelist. The selected model can assign a cluster without the Babies column.
+Outcome columns are ignored. The predictions preserve input order and use
+source_row_id when the input supplies it. The locally generated directory
+contains the saved preprocessing and model, the display PCA, both sets of
+booking assignments, and the full report. The report records the Step 5
+validation evidence separately from the descriptive H2 fit. All full-H2
+assignments were reproduced after reloading the pipeline.
+
+| Selected cluster | Bookings | Share | Median lead time | Median stay |
+|---|---:|---:|---:|---:|
+| 0 | 5,083 | 6.4% | 64 days | 3 nights |
+| 1 | 51,680 | 65.1% | 110 days | 3 nights |
+| 2 | 22,567 | 28.4% | 13 days | 2 nights |
+
+The two full-H2 fits agree closely (ARI 0.9976). Both have a silhouette of
+0.1997 on the same 3,000-row sample in the baby-free scoring geometry.
+Cluster 0 closely follows the rule Children > 0 (Jaccard 0.9955). The two
+larger groups show distinct lead-time and stay profiles and only partially
+overlap with any single rule tested. The PCA figure shows 37.3% of the
+encoded variance and serves as a visualization of the fitted assignments.
+
+[Baseline comparison](outputs/clustering/final/comparison.csv) · [Profiles](outputs/clustering/final/cluster_profiles.csv) · [Rule overlap](outputs/clustering/final/rule_overlap.csv) · [PCA figure](outputs/clustering/final/segmentation_pca.png)
+
 ## Milestone 2 clustering comparison
 
 After preparing H2 and installing `requirements-clustering.txt`, run the six
