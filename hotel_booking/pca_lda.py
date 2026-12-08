@@ -11,13 +11,16 @@ Adapted from these official scikit-learn examples:
 import time
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")  # save figures without opening windows
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, confusion_matrix,
+                             f1_score, precision_score, recall_score, roc_auc_score)
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.naive_bayes import GaussianNB
 from sklearn.pipeline import Pipeline
@@ -197,3 +200,109 @@ def fit_full(model_name, reducer_name, X, y):
     start = time.perf_counter()
     pipeline.fit(X, y)
     return pipeline, time.perf_counter() - start
+
+
+# ---------- 5. PCA variance and LDA projection ----------
+
+def pca_spectrum(X_train):
+    """Fit PCA with all components on the full training partition (like plot_digits_pipe)."""
+    prepare = Pipeline([("preprocessing", make_preprocessor("classification", scaled=True)),
+                        ("dense", FunctionTransformer(to_dense))])
+    encoded = prepare.fit_transform(X_train)
+    pca = PCA(svd_solver="full", random_state=SEED).fit(encoded)
+    ratio = pca.explained_variance_ratio_
+    table = pd.DataFrame({"component": np.arange(1, len(ratio) + 1),
+                          "explained_variance_ratio": ratio,
+                          "cumulative_explained_variance": np.cumsum(ratio)})
+    table.to_csv(OUTPUTS / "pca_explained_variance.csv", index=False)
+    return table
+
+
+def plot_pca_spectrum(table, k):
+    """Per-component and cumulative explained variance, with the 95% line and k."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.bar(table["component"], table["explained_variance_ratio"], label="Each component")
+    ax.plot(table["component"], table["cumulative_explained_variance"], color="black",
+            label="Cumulative")
+    ax.axhline(0.95, linestyle=":", color="gray", label="95% threshold")
+    ax.axvline(k, linestyle="--", color="red", label=f"k = {k} components")
+    ax.set(xlabel="Principal component", ylabel="Explained variance ratio",
+           title="PCA explained variance (training partition)", ylim=(0, 1.02))
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(OUTPUTS / "pca_variance.png", dpi=150)
+    plt.close(fig)
+
+
+def plot_lda_projection(pipeline, X_train, y_train, X_val, y_val):
+    """Histograms of the single LDA direction (like plot_pca_vs_lda, but 1-D).
+
+    The LDA was fitted on training rows only; validation is just transformed.
+    """
+    project = pipeline[:-1]  # preprocessing -> dense -> LDA, without the classifier
+    sides = [("Training", project.transform(X_train)[:, 0], y_train),
+             ("Validation", project.transform(X_val)[:, 0], y_val)]
+    all_values = np.concatenate([values for _, values, _ in sides])
+    bins = np.histogram_bin_edges(all_values, bins=60)  # same bins everywhere
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharex=True, sharey=True)
+    for ax, (title, values, y) in zip(axes, sides):
+        ax.hist(values[y.to_numpy() == 0], bins=bins, density=True, alpha=0.6,
+                label="Not canceled (0)")
+        ax.hist(values[y.to_numpy() == 1], bins=bins, density=True, alpha=0.6,
+                label="Canceled (1)")
+        ax.set(title=f"{title} bookings", xlabel="LDA component 1",
+               ylabel="Density within each class")
+        ax.legend()
+    fig.suptitle("LDA projection fitted on the training partition")
+    fig.tight_layout()
+    fig.savefig(OUTPUTS / "lda_projection.png", dpi=150)
+    plt.close(fig)
+
+
+# ---------- 6. Results tables and confusion matrices ----------
+
+METRICS = ["accuracy", "precision", "recall", "f1", "roc_auc"]
+
+
+def result_row(model_name, reducer_name, cv_scores, cv_counts, val_scores,
+               n_inputs, fit_seconds, cv_seconds):
+    """One row of the comparison table."""
+    row = {"model": model_name, "features": reducer_name,
+           "classifier_inputs": n_inputs,
+           "cv_classifier_inputs": f"{min(cv_counts)}-{max(cv_counts)}",
+           "full_fit_seconds": round(fit_seconds, 2), "cv_seconds": round(cv_seconds, 2)}
+    for metric in METRICS:
+        row[f"cv_{metric}_mean"] = cv_scores[metric].mean()
+        row[f"cv_{metric}_std"] = cv_scores[metric].std(ddof=1)
+    for metric in METRICS:
+        row[f"val_{metric}"] = val_scores[metric]
+    return row
+
+
+def save_tables(rows):
+    """Save the six-row comparison as CSV and Markdown."""
+    table = pd.DataFrame(rows)
+    table.to_csv(OUTPUTS / "comparison.csv", index=False)
+    lines = ["| Model | Features | Inputs | " + " | ".join(f"CV {m}" for m in METRICS)
+             + " | " + " | ".join(f"Val {m}" for m in METRICS) + " | Fit s |",
+             "|" + "---|" * (4 + 2 * len(METRICS))]
+    for _, r in table.iterrows():
+        cv = [f"{r[f'cv_{m}_mean']:.4f} ± {r[f'cv_{m}_std']:.4f}" for m in METRICS]
+        val = [f"{r[f'val_{m}']:.4f}" for m in METRICS]
+        lines.append(f"| {r['model']} | {r['features']} | {r['classifier_inputs']} | "
+                     + " | ".join(cv + val) + f" | {r['full_fit_seconds']} |")
+    (OUTPUTS / "comparison.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return table
+
+
+def plot_confusion_matrices(matrices):
+    """2 x 3 grid of validation confusion matrices with labelled axes."""
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7.5))
+    for ax, (title, matrix) in zip(axes.ravel(), matrices):
+        ConfusionMatrixDisplay(matrix, display_labels=["Not canceled (0)", "Canceled (1)"]).plot(
+            ax=ax, colorbar=False, values_format="d")
+        ax.set(title=title, xlabel="Predicted label", ylabel="True label")
+    fig.suptitle("Validation confusion matrices")
+    fig.tight_layout()
+    fig.savefig(OUTPUTS / "confusion_matrices.png", dpi=150)
+    plt.close(fig)
