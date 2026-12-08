@@ -8,13 +8,22 @@ Adapted from these official scikit-learn examples:
 - Comparison of LDA and PCA 2D projection of Iris dataset (plot_pca_vs_lda)
 - Importance of Feature Scaling (plot_scaling_importance)
 """
+import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.decomposition import PCA
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, f1_score, precision_score,
+                             recall_score, roc_auc_score)
 from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.naive_bayes import GaussianNB
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer
 
-from .preprocessing import RAW_INPUTS
+from .preprocessing import RAW_INPUTS, make_preprocessor
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs" / "pca_lda"
@@ -93,3 +102,98 @@ def save_folds(folds, data):
                           "group_id": data["group_id"], "fold": fold_number})
     table.to_csv(OUTPUTS / "cv_folds.csv", index=False)
 
+
+# ---------- 3. Pipelines ----------
+
+def to_dense(X):
+    """PCA (full SVD), LDA and GaussianNB need a dense array, not a sparse matrix.
+
+    This is a module-level function so saved pipelines can be loaded again later.
+    """
+    return X.toarray() if hasattr(X, "toarray") else np.asarray(X)
+
+
+def make_reducer(name):
+    """'original' keeps all encoded features; otherwise PCA or LDA."""
+    if name == "original":
+        return "passthrough"
+    if name == "pca":
+        # Keep the fewest components that explain at least 95% of the variance.
+        return PCA(n_components=0.95, svd_solver="full", random_state=SEED)
+    if name == "lda":
+        # Two classes allow at most 2 - 1 = 1 discriminant direction.
+        return LinearDiscriminantAnalysis(solver="svd", n_components=1)
+    raise ValueError(name)
+
+
+def make_model(name):
+    """The same fixed settings are used for all three representations."""
+    if name == "logistic_regression":
+        return LogisticRegression(max_iter=1000, random_state=SEED)
+    if name == "gaussian_nb":
+        return GaussianNB()
+    raise ValueError(name)
+
+
+def make_pipeline(model_name, reducer_name):
+    """A brand-new pipeline: preprocessing -> dense -> reducer -> classifier."""
+    return Pipeline([
+        ("preprocessing", make_preprocessor("classification", scaled=True)),
+        ("dense", FunctionTransformer(to_dense)),
+        ("reducer", make_reducer(reducer_name)),
+        ("model", make_model(model_name)),
+    ])
+
+
+# ---------- 4. Scoring ----------
+
+def score(pipeline, X, y):
+    """Class 1 (canceled) is the positive class."""
+    if list(pipeline.classes_) != [0, 1]:
+        raise ValueError(f"Unexpected class order {pipeline.classes_}")
+    predicted = pipeline.predict(X)
+    probability = pipeline.predict_proba(X)[:, 1]  # column 1 = canceled
+    return {
+        "accuracy": accuracy_score(y, predicted),
+        "precision": precision_score(y, predicted, zero_division=0),
+        "recall": recall_score(y, predicted),
+        "f1": f1_score(y, predicted),
+        "roc_auc": roc_auc_score(y, probability),
+    }
+
+
+def classifier_input_count(pipeline, X):
+    """Number of columns the classifier actually receives."""
+    before_model = pipeline[:-1].transform(X.iloc[:5])
+    return before_model.shape[1]
+
+
+def check_fold_only_fit(pipeline, fold_size):
+    """The fitted preprocessing and reducer must have seen only the fold's rows."""
+    columns = pipeline.named_steps["preprocessing"].named_steps["columns"]
+    scaler = columns.named_transformers_["plain"].named_steps["scale"]
+    if scaler.n_samples_seen_.max() != fold_size:
+        raise ValueError("Preprocessing was fitted on rows outside the fold")
+    reducer = pipeline.named_steps["reducer"]
+    if hasattr(reducer, "n_samples_") and reducer.n_samples_ != fold_size:
+        raise ValueError("PCA was fitted on rows outside the fold")
+
+
+def cross_validate_one(model_name, reducer_name, X, y, folds):
+    """Fit a fresh pipeline on each fold's training rows; score the held-out rows."""
+    scores, n_components = [], []
+    for train_idx, score_idx in folds:
+        pipeline = make_pipeline(model_name, reducer_name)
+        pipeline.fit(X.iloc[train_idx], y.iloc[train_idx])
+        check_fold_only_fit(pipeline, len(train_idx))
+        scores.append(score(pipeline, X.iloc[score_idx], y.iloc[score_idx]))
+        n_components.append(classifier_input_count(pipeline, X))
+    return pd.DataFrame(scores), n_components
+
+
+def fit_full(model_name, reducer_name, X, y):
+    """Refit on the whole training partition and time it."""
+    pipeline = make_pipeline(model_name, reducer_name)
+    start = time.perf_counter()
+    pipeline.fit(X, y)
+    return pipeline, time.perf_counter() - start
