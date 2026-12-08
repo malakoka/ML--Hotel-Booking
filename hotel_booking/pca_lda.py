@@ -8,8 +8,13 @@ Adapted from these official scikit-learn examples:
 - Comparison of LDA and PCA 2D projection of Iris dataset (plot_pca_vs_lda)
 - Importance of Feature Scaling (plot_scaling_importance)
 """
+import json
+import subprocess
+import sys
 import time
 from pathlib import Path
+
+import joblib
 
 import matplotlib
 matplotlib.use("Agg")  # save figures without opening windows
@@ -306,3 +311,124 @@ def plot_confusion_matrices(matrices):
     fig.tight_layout()
     fig.savefig(OUTPUTS / "confusion_matrices.png", dpi=150)
     plt.close(fig)
+
+
+# ---------- 7. Saving and safety checks ----------
+
+def check_finite(pipeline, X):
+    """Transformed values going into the classifier must be real numbers."""
+    if not np.isfinite(pipeline[:-1].transform(X)).all():
+        raise ValueError("Non-finite values after preprocessing/reduction")
+
+
+def check_target_free(pipeline, validation):
+    """Predictions must not change when the target and outcome columns are absent."""
+    with_everything = pipeline.predict(validation)
+    inputs_only = pipeline.predict(validation[RAW_INPUTS])
+    if not np.array_equal(with_everything, inputs_only):
+        raise ValueError("Predictions depend on non-input columns")
+
+
+RELOAD_SCRIPT = """
+import sys, joblib, numpy as np, pandas as pd
+pipeline = joblib.load(sys.argv[1])
+X = pd.read_csv(sys.argv[2])
+np.save(sys.argv[3], pipeline.predict_proba(X)[:, 1])
+"""
+
+
+def check_reload(path, pipeline, X_sample):
+    """Load the saved pipeline in a new Python process and compare predictions."""
+    work = ARTIFACTS / "reload_check"
+    work.mkdir(parents=True, exist_ok=True)
+    X_sample.to_csv(work / "sample.csv", index=False)
+    subprocess.run([sys.executable, "-c", RELOAD_SCRIPT, str(path),
+                    str(work / "sample.csv"), str(work / "reloaded.npy")],
+                   check=True, cwd=ROOT)
+    reloaded = np.load(work / "reloaded.npy")
+    original = pipeline.predict_proba(X_sample)[:, 1]
+    if not np.array_equal(reloaded, original):
+        raise ValueError(f"Reloaded pipeline differs: {path.name}")
+
+
+def save_pipeline(pipeline, model_name, reducer_name):
+    path = ARTIFACTS / f"{model_name}__{reducer_name}.joblib"
+    joblib.dump(pipeline, path)
+    return path
+
+
+# ---------- 8. Main experiment ----------
+
+MODELS = ["logistic_regression", "gaussian_nb"]
+REDUCERS = ["original", "pca", "lda"]
+
+
+def describe_pca(pipeline):
+    """Encoded feature count, kept components and their total variance."""
+    pca = pipeline.named_steps["reducer"]
+    return {"encoded_features": int(pca.n_features_in_),
+            "components": int(pca.n_components_),
+            "explained_variance": float(pca.explained_variance_ratio_.sum())}
+
+
+def run():
+    OUTPUTS.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+
+    print("[1/5] Load train and validation; check the split.")
+    train, validation = load_data()
+    X_train, y_train = split_xy(train)
+    X_val, y_val = split_xy(validation)
+
+    print("[2/5] Build one list of 5 grouped CV folds.")
+    groups = train["group_id"].to_numpy()
+    folds = make_folds(X_train, y_train, groups)
+    check_folds(folds, groups)
+    save_folds(folds, train)
+
+    print("[3/5] Cross-validate and refit 6 configurations.")
+    rows, matrices, fitted = [], [], {}
+    for model_name in MODELS:
+        for reducer_name in REDUCERS:
+            print(f"      {model_name} + {reducer_name}")
+            start = time.perf_counter()
+            cv_scores, cv_counts = cross_validate_one(model_name, reducer_name,
+                                                      X_train, y_train, folds)
+            cv_seconds = time.perf_counter() - start
+            pipeline, fit_seconds = fit_full(model_name, reducer_name, X_train, y_train)
+            check_finite(pipeline, X_val)
+            check_target_free(pipeline, validation)
+            path = save_pipeline(pipeline, model_name, reducer_name)
+            check_reload(path, pipeline, X_val.iloc[:2000])
+            val_scores = score(pipeline, X_val, y_val)
+            n_inputs = classifier_input_count(pipeline, X_train)
+            rows.append(result_row(model_name, reducer_name, cv_scores, cv_counts,
+                                   val_scores, n_inputs, fit_seconds, cv_seconds))
+            matrices.append((f"{model_name} + {reducer_name}",
+                             confusion_matrix(y_val, pipeline.predict(X_val), labels=[0, 1])))
+            fitted[(model_name, reducer_name)] = pipeline
+
+    print("[4/5] Save tables, PCA spectrum and LDA projection.")
+    table = save_tables(rows)
+    plot_confusion_matrices(matrices)
+    pca_info = describe_pca(fitted[("logistic_regression", "pca")])
+    spectrum = pca_spectrum(X_train)
+    plot_pca_spectrum(spectrum, pca_info["components"])
+    plot_lda_projection(fitted[("logistic_regression", "lda")], X_train, y_train, X_val, y_val)
+
+    print("[5/5] Write summary.")
+    summary = {"train_rows": len(train), "validation_rows": len(validation),
+               "train_groups": int(train["group_id"].nunique()),
+               "pca": pca_info, "positive_class": 1, "cv": "StratifiedGroupKFold(5, shuffle, 42)",
+               "checks_passed": ["no duplicate row IDs", "no missing group IDs",
+                                 "correct partition labels", "no shared train/validation groups",
+                                 "each training row scored once in CV", "groups disjoint in every fold",
+                                 "fitted steps saw only fold rows", "finite transformed values",
+                                 "predictions from target-free inputs",
+                                 "identical predictions after reload in a new process"]}
+    (OUTPUTS / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(table[["model", "features", "classifier_inputs", "cv_f1_mean", "val_f1",
+                 "val_roc_auc"]].to_string(index=False))
+    print(f"PCA keeps {pca_info['components']} of {pca_info['encoded_features']} encoded "
+          f"features ({pca_info['explained_variance']:.2%} of variance).")
+    return table, pca_info
