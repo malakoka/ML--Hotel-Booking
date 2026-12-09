@@ -1541,6 +1541,179 @@ def freeze_configuration():
     print("Saved to:", OUTPUT_DIR / filename)
 
 
+# Fit frozen configurations and evaluate the reserved test set.
+def run_final_evaluation():
+
+    from importlib.metadata import version
+    from joblib import dump
+    from .data import sha256
+
+    freeze_path = OUTPUT_DIR / "final_configuration.json"
+    results_path = OUTPUT_DIR / "final_test_results.json"
+
+    if results_path.exists():
+        raise FileExistsError("Final evaluation already completed.")
+
+    with open(freeze_path, encoding="utf-8") as file:
+        config = json.load(file)
+
+    # Verify the frozen configuration.
+    if config["status"] != "frozen":
+        raise ValueError("Configuration is not frozen.")
+
+    if config["raw_features"] != list(RAW_INPUTS):
+        raise ValueError("Input features have changed.")
+
+    # Verify the dataset and split fingerprints.
+    dataset = config["dataset"]
+
+    assignments_path = ROOT / "artifacts/split/assignments.csv"
+
+    if sha256(assignments_path) != dataset["assignments_sha256"]:
+        raise ValueError("Split assignments have changed.")
+
+    if sha256(ROOT / "data/raw/H2.csv") != dataset["source_sha256"]:
+        raise ValueError("Source dataset has changed.")
+
+    for package, expected in config["environment"].items():
+        if version(package) != expected:
+            raise ValueError(f"Environment mismatch: {package}")
+
+    # Combine training and validation for final fitting.
+    X_train, y_train = load_partition("train")
+    X_valid, y_valid = load_partition("validation")
+
+    X_fit = pd.concat([X_train, X_valid], ignore_index=True)
+    y_fit = pd.concat([y_train, y_valid], ignore_index=True)
+
+    expected_rows = dataset["partition_rows"]
+
+    if (
+        len(X_train) != expected_rows["train"]
+        or len(X_valid) != expected_rows["validation"]
+    ):
+        raise ValueError("Development partition size mismatch.")
+
+    # Access the reserved test partition.
+    test = pd.read_csv(ROOT / "data/holdout/test.csv")
+
+    assignments = pd.read_csv(assignments_path)
+
+    expected_ids = assignments.loc[
+        assignments["partition"] == "test",
+        "source_row_id",
+    ]
+
+    if (
+        len(test) != expected_rows["test"]
+        or test["source_row_id"].duplicated().any()
+        or set(test["source_row_id"]) != set(expected_ids)
+    ):
+        raise ValueError("Test partition membership mismatch.")
+
+    X_test = test[RAW_INPUTS]
+    y_test = test["IsCanceled"].astype(int)
+
+    print("Final fitting samples:", len(X_fit))
+    print("Held-out test samples:", len(X_test))
+
+    selected = config["selected_configuration"]
+
+    results = []
+    fig, ax = plt.subplots(figsize=(8, 6))
+
+    # Evaluate every frozen configuration.
+    for entry in config["comparison_configurations"]:
+
+        name = entry["model"]
+        stage = entry["stage"]
+        threshold = entry["threshold"]
+
+        print(f"\nFitting {name.upper()} - {stage}...")
+
+        model = get_baseline_models()[name]
+        model.set_params(**entry["model_parameters"])
+
+        pipeline = build_pipeline(model)
+        pipeline.fit(X_fit, y_fit)
+
+        positive_index = list(pipeline.classes_).index(1)
+
+        probabilities = pipeline.predict_proba(X_test)[:, positive_index]
+
+        predictions = (probabilities > threshold).astype(int)
+
+        metrics = {
+            "model": name,
+            "stage": stage,
+            "threshold": threshold,
+            "accuracy": accuracy_score(y_test, predictions),
+            "precision": precision_score(y_test, predictions, zero_division=0),
+            "recall": recall_score(y_test, predictions, zero_division=0),
+            "f1": f1_score(y_test, predictions, zero_division=0),
+            "roc_auc": roc_auc_score(y_test, probabilities),
+            "confusion_matrix": confusion_matrix(
+                y_test, predictions, labels=[0, 1]
+            ).tolist(),
+        }
+
+        results.append(metrics)
+
+        print(json.dumps(metrics, indent=4))
+
+        RocCurveDisplay.from_predictions(
+            y_test,
+            probabilities,
+            name=f"{name.upper()} ({stage})",
+            ax=ax,
+        )
+
+        # Save only the previously selected deployment pipeline.
+        if name == selected["model"] and stage == selected["stage"]:
+            artifact_dir = ROOT / "artifacts/classification"
+            artifact_dir.mkdir(parents=True, exist_ok=True)
+
+            dump(
+                pipeline,
+                artifact_dir / "final_pipeline.joblib",
+            )
+
+    # Save the final ROC comparison.
+    ax.plot([0, 1], [0, 1], linestyle="--", color="gray")
+    ax.set_title("Classification ROC Curves - Held-out Test")
+    fig.tight_layout()
+
+    fig.savefig(
+        OUTPUT_DIR / "final_test_roc.png",
+        dpi=300,
+    )
+
+    plt.close(fig)
+
+    # Save final evaluation evidence.
+    save_results(
+        {
+            "configuration_sha256": sha256(freeze_path),
+            "fit_partitions": ["train", "validation"],
+            "evaluation_partition": "test",
+            "fit_samples": len(X_fit),
+            "test_samples": len(X_test),
+            "selected_model": selected["model"],
+            "selected_stage": selected["stage"],
+            "selected_threshold": selected["threshold"],
+            "results": results,
+        },
+        "final_test_results.json",
+    )
+
+    summary = pd.DataFrame(results).drop(columns=["confusion_matrix"])
+
+    print("\nFinal held-out test results:")
+    print(summary.to_string(index=False))
+
+    print("\nFinal evaluation: COMPLETE")
+
+
 # Command-line interface for classification experiments.
 def main():
     parser = argparse.ArgumentParser(
@@ -1569,6 +1742,7 @@ def main():
             "error-analysis",
             "threshold-stability",
             "freeze",
+            "final-test",
         ],
         nargs="?",
         default="baseline",
@@ -1632,6 +1806,8 @@ def main():
         run_threshold_stability()
     elif args.command == "freeze":
         freeze_configuration()
+    elif args.command == "final-test":
+        run_final_evaluation()
 
 
 if __name__ == "__main__":
