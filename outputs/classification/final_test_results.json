@@ -1,0 +1,135 @@
+{
+    "configuration_sha256": "19c015f13244c622f7a68bc3cbaca935b0d0f5fa3ac4d8526c706e1acb20cc01",
+    "fit_partitions": [
+        "train",
+        "validation"
+    ],
+    "evaluation_partition": "test",
+    "fit_samples": 67817,
+    "test_samples": 11513,
+    "selected_model": "rf",
+    "selected_stage": "tuned",
+    "selected_threshold": 0.5,
+    "results": [
+        {
+            "model": "gnb",
+            "stage": "baseline",
+            "threshold": 0.5,
+            "accuracy": 0.6075740467297838,
+            "precision": 0.6365914786967418,
+            "recall": 0.10726351351351351,
+            "f1": 0.1835923382724973,
+            "roc_auc": 0.7115233074209669,
+            "confusion_matrix": [
+                [
+                    6487,
+                    290
+                ],
+                [
+                    4228,
+                    508
+                ]
+            ]
+        },
+        {
+            "model": "gnb",
+            "stage": "tuned",
+            "threshold": 0.5,
+            "accuracy": 0.6326761052723009,
+            "precision": 0.534104668370779,
+            "recall": 0.8382601351351351,
+            "f1": 0.6524776070342674,
+            "roc_auc": 0.7433990888298657,
+            "confusion_matrix": [
+                [
+                    3314,
+                    3463
+                ],
+                [
+                    766,
+                    3970
+                ]
+            ]
+        },
+        {
+            "model": "logistic",
+            "stage": "baseline",
+            "threshold": 0.5,
+            "accuracy": 0.7485451229045427,
+            "precision": 0.7356027642692603,
+            "recall": 0.6068412162162162,
+            "f1": 0.6650468587296078,
+            "roc_auc": 0.8255813551350155,
+            "confusion_matrix": [
+                [
+                    5744,
+                    1033
+                ],
+                [
+                    1862,
+                    2874
+                ]
+            ]
+        },
+        {
+            "model": "logistic",
+            "stage": "tuned",
+            "threshold": 0.5,
+            "accuracy": 0.7376878311473986,
+            "precision": 0.6638029782359679,
+            "recall": 0.7341638513513513,
+            "f1": 0.6972127531582113,
+            "roc_auc": 0.8253422278104798,
+            "confusion_matrix": [
+                [
+                    5016,
+                    1761
+                ],
+                [
+                    1259,
+                    3477
+                ]
+            ]
+        },
+        {
+            "model": "rf",
+            "stage": "baseline",
+            "threshold": 0.5,
+            "accuracy": 0.7644401980370017,
+            "precision": 0.7694355697550586,
+            "recall": 0.6102195945945946,
+            "f1": 0.6806406029203956,
+            "roc_auc": 0.8215702162570937,
+            "confusion_matrix": [
+                [
+                    5911,
+                    866
+                ],
+                [
+                    1846,
+                    2890
+                ]
+            ]
+        },
+        {
+            "model": "rf",
+            "stage": "tuned",
+            "threshold": 0.5,
+            "accuracy": 0.7644401980370017,
+            "precision": 0.6955933513722459,
+            "recall": 0.7599239864864865,
+            "f1": 0.7263370332996972,
+            "roc_auc": 0.850238186393565,
+            "confusion_matrix": [
+                [
+                    5202,
+                    1575
+                ],
+                [
+                    1137,
+                    3599
+                ]
+            ]
+        }
+    ]
+}

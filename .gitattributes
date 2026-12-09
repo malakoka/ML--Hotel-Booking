@@ -1,3 +1,6 @@
 # Keep the shared split and its recorded SHA-256 stable across platforms.
 /artifacts/split/assignments.csv text eol=lf
 /artifacts/split/metadata.json text eol=lf
+
+# Preserve the frozen classification configuration fingerprint.
+/outputs/classification/final_configuration.json -text

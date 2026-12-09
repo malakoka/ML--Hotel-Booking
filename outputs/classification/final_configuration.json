@@ -1,0 +1,231 @@
+{
+    "status": "frozen",
+    "target": "IsCanceled",
+    "positive_class": 1,
+    "raw_features": [
+        "LeadTime",
+        "ArrivalDateYear",
+        "ArrivalDateMonth",
+        "ArrivalDateDayOfMonth",
+        "StaysInWeekendNights",
+        "StaysInWeekNights",
+        "Adults",
+        "Children",
+        "Babies",
+        "IsRepeatedGuest",
+        "PreviousCancellations",
+        "PreviousBookingsNotCanceled",
+        "Company",
+        "Meal",
+        "MarketSegment",
+        "DistributionChannel",
+        "ReservedRoomType",
+        "Agent",
+        "CustomerType"
+    ],
+    "preprocessing": {
+        "task": "classification",
+        "scaled": true
+    },
+    "selection_criterion": "Highest mean grouped CV F1, validation F1 as tie-breaker",
+    "selected_configuration": {
+        "model": "rf",
+        "stage": "tuned",
+        "model_parameters": {
+            "bootstrap": true,
+            "ccp_alpha": 0.0,
+            "class_weight": "balanced",
+            "criterion": "gini",
+            "max_depth": 20,
+            "max_features": "sqrt",
+            "max_leaf_nodes": null,
+            "max_samples": null,
+            "min_impurity_decrease": 0.0,
+            "min_samples_leaf": 1,
+            "min_samples_split": 2,
+            "min_weight_fraction_leaf": 0.0,
+            "monotonic_cst": null,
+            "n_estimators": 200,
+            "n_jobs": -1,
+            "oob_score": false,
+            "random_state": 42,
+            "verbose": 0,
+            "warm_start": false
+        },
+        "threshold": 0.5,
+        "cv_f1_mean": 0.7291332821950787,
+        "cv_f1_std": 0.006261428909555912,
+        "validation_f1": 0.720161834120027,
+        "validation_roc_auc": 0.8509066118428783
+    },
+    "comparison_configurations": [
+        {
+            "model": "gnb",
+            "stage": "baseline",
+            "model_parameters": {
+                "priors": null,
+                "var_smoothing": 1e-09
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.19163975032015595,
+            "cv_f1_std": 0.024841086043765156,
+            "validation_f1": 0.26409544043144306,
+            "validation_roc_auc": 0.7201284482831154
+        },
+        {
+            "model": "gnb",
+            "stage": "tuned",
+            "model_parameters": {
+                "priors": null,
+                "var_smoothing": 0.01
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.6548659082462681,
+            "cv_f1_std": 0.013195460136082988,
+            "validation_f1": 0.6540510455593543,
+            "validation_roc_auc": 0.7421365465133248
+        },
+        {
+            "model": "logistic",
+            "stage": "baseline",
+            "model_parameters": {
+                "C": 1.0,
+                "class_weight": null,
+                "dual": false,
+                "fit_intercept": true,
+                "intercept_scaling": 1,
+                "l1_ratio": 0.0,
+                "max_iter": 1000,
+                "n_jobs": null,
+                "penalty": "deprecated",
+                "random_state": null,
+                "solver": "lbfgs",
+                "tol": 0.0001,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.6834150107558827,
+            "cv_f1_std": 0.006477754620884879,
+            "validation_f1": 0.6660831509846827,
+            "validation_roc_auc": 0.8208672319064236
+        },
+        {
+            "model": "logistic",
+            "stage": "tuned",
+            "model_parameters": {
+                "C": 1,
+                "class_weight": "balanced",
+                "dual": false,
+                "fit_intercept": true,
+                "intercept_scaling": 1,
+                "l1_ratio": 0.0,
+                "max_iter": 1000,
+                "n_jobs": null,
+                "penalty": "deprecated",
+                "random_state": null,
+                "solver": "lbfgs",
+                "tol": 0.0001,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.7094102354193361,
+            "cv_f1_std": 0.0038830218113284636,
+            "validation_f1": 0.6920488414575522,
+            "validation_roc_auc": 0.821313052361418
+        },
+        {
+            "model": "rf",
+            "stage": "baseline",
+            "model_parameters": {
+                "bootstrap": true,
+                "ccp_alpha": 0.0,
+                "class_weight": null,
+                "criterion": "gini",
+                "max_depth": null,
+                "max_features": "sqrt",
+                "max_leaf_nodes": null,
+                "max_samples": null,
+                "min_impurity_decrease": 0.0,
+                "min_samples_leaf": 1,
+                "min_samples_split": 2,
+                "min_weight_fraction_leaf": 0.0,
+                "monotonic_cst": null,
+                "n_estimators": 100,
+                "n_jobs": -1,
+                "oob_score": false,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.6893996138360448,
+            "cv_f1_std": 0.009415229444358752,
+            "validation_f1": 0.6839481555333998,
+            "validation_roc_auc": 0.8336269638106711
+        },
+        {
+            "model": "rf",
+            "stage": "tuned",
+            "model_parameters": {
+                "bootstrap": true,
+                "ccp_alpha": 0.0,
+                "class_weight": "balanced",
+                "criterion": "gini",
+                "max_depth": 20,
+                "max_features": "sqrt",
+                "max_leaf_nodes": null,
+                "max_samples": null,
+                "min_impurity_decrease": 0.0,
+                "min_samples_leaf": 1,
+                "min_samples_split": 2,
+                "min_weight_fraction_leaf": 0.0,
+                "monotonic_cst": null,
+                "n_estimators": 200,
+                "n_jobs": -1,
+                "oob_score": false,
+                "random_state": 42,
+                "verbose": 0,
+                "warm_start": false
+            },
+            "threshold": 0.5,
+            "cv_f1_mean": 0.7291332821950787,
+            "cv_f1_std": 0.006261428909555912,
+            "validation_f1": 0.720161834120027,
+            "validation_roc_auc": 0.8509066118428783
+        }
+    ],
+    "threshold_decision": {
+        "selected": 0.5,
+        "alternative": 0.4,
+        "mean_cv_f1_improvement": 0.004629650675092379,
+        "improved_folds": 4,
+        "reason": "Marginal F1 improvement does not justify the increased false positive rate and reduced precision and accuracy."
+    },
+    "dataset": {
+        "source_sha256": "6796f5b9b2b9e7281662b29730fc2880f8e614107d0d14d09be2ede1a6e605a4",
+        "assignments_sha256": "ec9e27a55b210e7958c6d0e5d0cf47c398bb68d42c459672f0f2059d6a4b391f",
+        "partition_rows": {
+            "train": 55930,
+            "validation": 11887,
+            "test": 11513
+        }
+    },
+    "environment": {
+        "numpy": "2.5.4",
+        "pandas": "3.1.0",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "joblib": "1.6.0"
+    },
+    "final_evaluation": {
+        "fit_partitions": [
+            "train",
+            "validation"
+        ],
+        "evaluation_partition": "test",
+        "evaluate_all_configurations": true,
+        "further_model_selection": false
+    }
+}
