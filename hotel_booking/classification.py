@@ -27,6 +27,8 @@ from sklearn.metrics import (
 )
 from sklearn.preprocessing import FunctionTransformer
 from scipy.sparse import issparse
+from sklearn.calibration import calibration_curve
+from sklearn.metrics import brier_score_loss
 
 from .preprocessing import (
     RAW_INPUTS,
@@ -655,6 +657,32 @@ def get_baseline_models():
     }
 
 
+# Reconstruct a previously evaluated model configuration.
+def build_configured_pipeline(name, stage):
+
+    models = get_baseline_models()
+
+    if name not in models:
+        raise ValueError(f"Unknown classifier: {name}")
+
+    if stage not in ["baseline", "tuned"]:
+        raise ValueError(f"Unknown model stage: {stage}")
+
+    pipeline = build_pipeline(models[name])
+
+    if stage == "tuned":
+
+        with open(
+            OUTPUT_DIR / f"{name}_tuned.json",
+            encoding="utf-8",
+        ) as file:
+            results = json.load(file)
+
+        pipeline.set_params(**results["best_parameters"])
+
+    return pipeline
+
+
 # Hyperparameter search space for Gaussian Naive Bayes.
 def get_gnb_search_space():
     return {"model__var_smoothing": [10.0**i for i in range(-9, 1)]}
@@ -817,6 +845,702 @@ def run_tuning(name, model, param_grid, method="grid"):
     save_results(results, f"{name}_tuned.json")
 
 
+# Measure predictive reliance on raw booking features.
+def permutation_feature_importance(pipeline, X, y, n_repeats=5, random_state=42):
+    date_columns = [
+        "ArrivalDateYear",
+        "ArrivalDateMonth",
+        "ArrivalDateDayOfMonth",
+    ]
+
+    # Keep related calendar fields together.
+    feature_groups = {"ArrivalDate": date_columns}
+
+    feature_groups.update(
+        {column: [column] for column in X.columns if column not in date_columns}
+    )
+
+    baseline_f1 = f1_score(y, pipeline.predict(X), zero_division=0)
+
+    rng = np.random.default_rng(random_state)
+
+    orders = [rng.permutation(len(X)) for _ in range(n_repeats)]
+
+    rows = []
+
+    for name, columns in feature_groups.items():
+        drops = []
+
+        for order in orders:
+            X_permuted = X.copy()
+
+            for column in columns:
+                X_permuted[column] = X[column].iloc[order].array
+
+            score = f1_score(
+                y,
+                pipeline.predict(X_permuted),
+                zero_division=0,
+            )
+
+            drops.append(baseline_f1 - score)
+
+        rows.append(
+            {
+                "feature": name,
+                "mean_importance": float(np.mean(drops)),
+                "std_importance": float(np.std(drops)),
+                "repeat_importances": drops,
+            }
+        )
+
+    importance = (
+        pd.DataFrame(rows)
+        .sort_values("mean_importance", ascending=False)
+        .reset_index(drop=True)
+    )
+
+    return baseline_f1, importance
+
+
+# Run feature importance analysis on the tuned Random Forest.
+def run_feature_importance():
+
+    X_train, y_train = load_partition("train")
+    X_valid, y_valid = load_partition("validation")
+
+    pipeline = build_configured_pipeline("rf", "tuned")
+
+    print("Fitting tuned Random Forest...")
+    pipeline.fit(X_train, y_train)
+
+    print("Calculating permutation feature importance...")
+
+    baseline_f1, importance = permutation_feature_importance(
+        pipeline,
+        X_valid,
+        y_valid,
+        n_repeats=5,
+        random_state=42,
+    )
+
+    print(f"\nReference validation F1: {baseline_f1:.4f}")
+
+    summary = importance.drop(columns="repeat_importances")
+
+    print(summary.to_string(index=False))
+
+    # Save complete experimental evidence.
+    save_results(
+        {
+            "model": "rf",
+            "stage": "tuned",
+            "evaluation_partition": "validation",
+            "scoring": "f1",
+            "training_rows": len(X_train),
+            "validation_rows": len(X_valid),
+            "n_repeats": 5,
+            "random_state": 42,
+            "baseline_f1": float(baseline_f1),
+            "grouped_features": {
+                "ArrivalDate": [
+                    "ArrivalDateYear",
+                    "ArrivalDateMonth",
+                    "ArrivalDateDayOfMonth",
+                ]
+            },
+            "importance": importance.to_dict(orient="records"),
+        },
+        "rf_permutation_importance.json",
+    )
+
+    summary.to_csv(
+        OUTPUT_DIR / "rf_permutation_importance.csv",
+        index=False,
+    )
+
+    # Generate report-ready visualization.
+    plot_data = importance.sort_values("mean_importance")
+
+    fig, ax = plt.subplots(figsize=(10, 8))
+
+    ax.barh(
+        plot_data["feature"],
+        plot_data["mean_importance"],
+        xerr=plot_data["std_importance"],
+        capsize=3,
+    )
+
+    ax.axvline(0, color="black", linewidth=0.8)
+    ax.set_xlabel("Mean decrease in validation F1")
+    ax.set_ylabel("Booking feature")
+    ax.set_title("Random Forest — Permutation Feature Importance")
+    ax.grid(axis="x", alpha=0.25)
+
+    fig.tight_layout()
+
+    fig.savefig(
+        OUTPUT_DIR / "rf_permutation_importance.png",
+        dpi=300,
+        bbox_inches="tight",
+    )
+
+    plt.show()
+    plt.close(fig)
+
+
+# Analyze probability reliability and decision thresholds.
+def run_probability_analysis():
+
+    X_train, y_train = load_partition("train")
+    X_valid, y_valid = load_partition("validation")
+
+    pipeline = build_configured_pipeline("rf", "tuned")
+
+    print("Fitting tuned Random Forest...")
+    pipeline.fit(X_train, y_train)
+
+    # Extract cancellation probabilities.
+    positive_index = list(pipeline.classes_).index(1)
+
+    probabilities = pipeline.predict_proba(X_valid)[:, positive_index]
+
+    # Probability reliability.
+    brier = brier_score_loss(y_valid, probabilities)
+
+    # Compare against a constant probability reference.
+    prevalence = float(y_train.mean())
+
+    reference_brier = brier_score_loss(
+        y_valid,
+        np.full(len(y_valid), prevalence),
+    )
+
+    observed, predicted = calibration_curve(
+        y_valid,
+        probabilities,
+        n_bins=10,
+        strategy="uniform",
+    )
+
+    # Evaluate alternative decision thresholds.
+    rows = []
+
+    for threshold in np.arange(5, 100, 5) / 100:
+
+        predictions = (probabilities > threshold).astype(int)
+
+        rows.append(
+            {
+                "threshold": float(threshold),
+                "precision": precision_score(y_valid, predictions, zero_division=0),
+                "recall": recall_score(y_valid, predictions, zero_division=0),
+                "f1": f1_score(y_valid, predictions, zero_division=0),
+            }
+        )
+
+    results = pd.DataFrame(rows)
+
+    default = next(row for row in rows if row["threshold"] == 0.5)
+
+    best = max(
+        rows,
+        key=lambda row: (
+            row["f1"],
+            -abs(row["threshold"] - 0.5),
+        ),
+    )
+
+    print(f"\nBrier score: {brier:.4f}")
+    print(f"Reference Brier score: {reference_brier:.4f}")
+
+    print("\nThreshold comparison:")
+    print(results.to_string(index=False))
+
+    print("\nDefault threshold:", default)
+    print("Best tested threshold:", best)
+    print(f"F1 improvement: {best['f1'] - default['f1']:.4f}")
+
+    # Save numerical evidence.
+    save_results(
+        {
+            "model": "rf",
+            "stage": "tuned",
+            "evaluation_partition": "validation",
+            "brier_score": float(brier),
+            "reference_brier_score": float(reference_brier),
+            "reference_probability": prevalence,
+            "calibration_bins": 10,
+            "calibration_strategy": "uniform",
+            "mean_predicted_probability": predicted.tolist(),
+            "observed_positive_fraction": observed.tolist(),
+            "default_threshold": default,
+            "best_tested_threshold": best,
+            "threshold_results": rows,
+        },
+        "rf_probability_analysis.json",
+    )
+
+    results.to_csv(
+        OUTPUT_DIR / "rf_threshold_analysis.csv",
+        index=False,
+    )
+
+    # Reliability diagram.
+    fig, ax = plt.subplots(figsize=(7, 6))
+
+    ax.plot([0, 1], [0, 1], "--", label="Perfect calibration")
+    ax.plot(predicted, observed, "o-", label="Random Forest")
+
+    ax.set(
+        xlabel="Mean predicted cancellation probability",
+        ylabel="Observed cancellation frequency",
+        title="Random Forest — Reliability Diagram",
+        xlim=(0, 1),
+        ylim=(0, 1),
+    )
+
+    ax.legend()
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+
+    fig.savefig(
+        OUTPUT_DIR / "rf_calibration_curve.png",
+        dpi=300,
+    )
+
+    plt.close(fig)
+
+    # Threshold-performance curves.
+    fig, ax = plt.subplots(figsize=(9, 6))
+
+    for metric in ["precision", "recall", "f1"]:
+        ax.plot(
+            results["threshold"],
+            results[metric],
+            label=metric.upper(),
+        )
+
+    ax.axvline(
+        0.5,
+        linestyle="--",
+        color="gray",
+        label="Default threshold",
+    )
+
+    ax.axvline(
+        best["threshold"],
+        linestyle=":",
+        color="black",
+        label="Best tested threshold",
+    )
+
+    ax.set(
+        xlabel="Decision threshold",
+        ylabel="Score",
+        title="Random Forest — Threshold Analysis",
+        ylim=(0, 1.05),
+    )
+
+    ax.legend()
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+
+    fig.savefig(
+        OUTPUT_DIR / "rf_threshold_analysis.png",
+        dpi=300,
+    )
+
+    plt.close(fig)
+
+
+# Evaluate classification errors across booking segments.
+def run_error_analysis():
+
+    X_train, y_train = load_partition("train")
+    X_valid, y_valid = load_partition("validation")
+
+    pipeline = build_configured_pipeline("rf", "tuned")
+
+    print("Fitting tuned Random Forest...")
+    pipeline.fit(X_train, y_train)
+
+    positive_index = list(pipeline.classes_).index(1)
+    probabilities = pipeline.predict_proba(X_valid)[:, positive_index]
+
+    # Define analysis segments.
+    segments = {
+        "Overall": pd.Series("All bookings", index=X_valid.index),
+        "MarketSegment": X_valid["MarketSegment"],
+        "CustomerType": X_valid["CustomerType"],
+        "LeadTime": pd.cut(
+            X_valid["LeadTime"],
+            bins=[-np.inf, 7, 30, 90, 180, np.inf],
+            labels=["0-7", "8-30", "31-90", "91-180", "181+"],
+        ),
+    }
+
+    # Undefined metrics remain unavailable.
+    def ratio(a, b):
+        return float(a / b) if b else None
+
+    rows = []
+
+    for threshold in (0.50, 0.40):
+
+        predictions = (probabilities > threshold).astype(int)
+
+        for dimension, values in segments.items():
+
+            data = pd.DataFrame(
+                {
+                    "segment": values.astype("string").fillna("Missing").to_numpy(),
+                    "actual": y_valid.to_numpy(),
+                    "predicted": predictions,
+                }
+            )
+
+            for segment, group in data.groupby("segment"):
+
+                tn, fp, fn, tp = map(
+                    int,
+                    confusion_matrix(
+                        group["actual"],
+                        group["predicted"],
+                        labels=[0, 1],
+                    ).ravel(),
+                )
+
+                rows.append(
+                    {
+                        "threshold": threshold,
+                        "dimension": dimension,
+                        "segment": str(segment),
+                        "samples": len(group),
+                        "cancellations": tp + fn,
+                        "prevalence": ratio(tp + fn, len(group)),
+                        "tn": tn,
+                        "fp": fp,
+                        "fn": fn,
+                        "tp": tp,
+                        "precision": ratio(tp, tp + fp),
+                        "recall": ratio(tp, tp + fn),
+                        "f1": ratio(2 * tp, 2 * tp + fp + fn),
+                        "fpr": ratio(fp, fp + tn),
+                    }
+                )
+
+    results = pd.DataFrame(rows)
+
+    # Verify that no validation bookings were lost.
+    counts = results.groupby(["threshold", "dimension"])["samples"].sum()
+
+    if not counts.eq(len(y_valid)).all():
+        raise ValueError("Incomplete segment coverage.")
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    results.to_csv(
+        OUTPUT_DIR / "rf_error_analysis.csv",
+        index=False,
+    )
+
+    print("\nBooking-segment error analysis:")
+
+    print(
+        results.to_string(
+            index=False,
+            float_format=lambda x: f"{x:.4f}",
+        )
+    )
+
+    print("\nSegment coverage verification: PASS")
+    print("Results saved to rf_error_analysis.csv")
+
+
+# Assess the stability of the proposed decision threshold.
+def run_threshold_stability():
+
+    X, y = load_partition("train")
+    groups = load_training_groups()
+    splits = create_cv_splits(X, y, groups)
+
+    thresholds = (0.50, 0.40)
+    rows = []
+    scored = np.zeros(len(y), dtype=int)
+
+    for fold, (train_idx, valid_idx) in enumerate(splits, 1):
+
+        print(f"Evaluating fold {fold}/{len(splits)}...")
+
+        # Verify group isolation.
+        if set(groups.iloc[train_idx]) & set(groups.iloc[valid_idx]):
+            raise ValueError("Group leakage detected.")
+
+        scored[valid_idx] += 1
+
+        pipeline = build_configured_pipeline("rf", "tuned")
+
+        pipeline.fit(
+            X.iloc[train_idx],
+            y.iloc[train_idx],
+        )
+
+        actual = y.iloc[valid_idx]
+
+        positive_index = list(pipeline.classes_).index(1)
+
+        probabilities = pipeline.predict_proba(X.iloc[valid_idx])[:, positive_index]
+
+        # Compare both thresholds using identical probabilities.
+        for threshold in thresholds:
+
+            predictions = (probabilities > threshold).astype(int)
+
+            tn, fp, fn, tp = map(
+                int,
+                confusion_matrix(actual, predictions, labels=[0, 1]).ravel(),
+            )
+
+            rows.append(
+                {
+                    "fold": fold,
+                    "threshold": threshold,
+                    "accuracy": accuracy_score(actual, predictions),
+                    "precision": precision_score(actual, predictions, zero_division=0),
+                    "recall": recall_score(actual, predictions, zero_division=0),
+                    "f1": f1_score(actual, predictions, zero_division=0),
+                    "fpr": fp / (fp + tn),
+                    "tn": tn,
+                    "fp": fp,
+                    "fn": fn,
+                    "tp": tp,
+                }
+            )
+
+    # Verify complete out-of-fold evaluation.
+    if not np.all(scored == 1):
+        raise ValueError("Invalid CV evaluation coverage.")
+
+    results = pd.DataFrame(rows)
+
+    print("\nFold-level results:")
+    print(results.to_string(index=False))
+
+    # Calculate mean performance and variability.
+    summary = (
+        results.groupby("threshold")
+        .agg(
+            mean_f1=("f1", "mean"),
+            std_f1=("f1", lambda x: np.std(x, ddof=0)),
+            mean_precision=("precision", "mean"),
+            mean_recall=("recall", "mean"),
+            mean_accuracy=("accuracy", "mean"),
+            mean_fpr=("fpr", "mean"),
+        )
+        .reset_index()
+    )
+
+    print("\nCross-validation summary:")
+    print(summary.to_string(index=False))
+
+    # Paired F1 comparison.
+    paired = results.pivot(index="fold", columns="threshold", values="f1")
+
+    improvement = paired[0.40] - paired[0.50]
+    improved_folds = int((improvement > 0).sum())
+
+    print("\nF1 improvement per fold:")
+    print(improvement.to_string())
+
+    print(f"\nMean F1 improvement: {improvement.mean():.6f}")
+    print(f"Improved folds: {improved_folds}/{len(splits)}")
+
+    # Compare against the original tuned CV experiment.
+    with open(
+        OUTPUT_DIR / "rf_tuned_cv.json",
+        encoding="utf-8",
+    ) as file:
+        previous = json.load(file)
+
+    previous_scores = np.array(previous["f1"]["fold_scores"])
+    current_scores = paired[0.50].to_numpy()
+
+    reproduced = bool(
+        np.allclose(
+            previous_scores,
+            current_scores,
+            atol=1e-8,
+            rtol=0,
+        )
+    )
+
+    print("\nOriginal CV reproduction:", "PASS" if reproduced else "FAIL")
+
+    print("Group isolation and CV coverage: PASS")
+
+    # Save experimental evidence.
+    save_results(
+        {
+            "model": "rf",
+            "stage": "tuned",
+            "evaluation": "grouped_training_cv",
+            "n_splits": len(splits),
+            "random_state": 42,
+            "thresholds": list(thresholds),
+            "fold_results": rows,
+            "summary": summary.to_dict(orient="records"),
+            "f1_improvements": improvement.tolist(),
+            "mean_f1_improvement": float(improvement.mean()),
+            "improved_folds": improved_folds,
+            "original_cv_reproduced": reproduced,
+            "coverage_verified": True,
+        },
+        "rf_threshold_stability.json",
+    )
+
+    results.to_csv(
+        OUTPUT_DIR / "rf_threshold_stability.csv",
+        index=False,
+    )
+
+
+# Freeze configurations before accessing the final test set.
+def freeze_configuration():
+
+    from importlib.metadata import version
+
+    filename = "final_configuration.json"
+
+    if (OUTPUT_DIR / filename).exists():
+        raise FileExistsError("Classification configuration is already frozen.")
+
+    configurations = []
+
+    # Freeze all six classification configurations.
+    for name in get_baseline_models():
+
+        for stage in ("baseline", "tuned"):
+
+            pipeline = build_configured_pipeline(name, stage)
+
+            cv_filename = (
+                f"{name}_cv.json" if stage == "baseline" else f"{name}_tuned_cv.json"
+            )
+
+            with open(
+                OUTPUT_DIR / cv_filename,
+                encoding="utf-8",
+            ) as file:
+                cv = json.load(file)
+
+            with open(
+                OUTPUT_DIR / f"{name}_{stage}.json",
+                encoding="utf-8",
+            ) as file:
+                validation = json.load(file)
+
+            configurations.append(
+                {
+                    "model": name,
+                    "stage": stage,
+                    "model_parameters": pipeline.named_steps["model"].get_params(
+                        deep=False
+                    ),
+                    "threshold": 0.50,
+                    "cv_f1_mean": cv["f1"]["mean"],
+                    "cv_f1_std": cv["f1"]["std"],
+                    "validation_f1": validation["f1"],
+                    "validation_roc_auc": validation["roc_auc"],
+                }
+            )
+
+    # Verify the selected classifier against development results.
+    best = max(
+        configurations,
+        key=lambda c: (
+            c["cv_f1_mean"],
+            c["validation_f1"],
+        ),
+    )
+
+    if (best["model"], best["stage"]) != ("rf", "tuned"):
+        raise ValueError("Unexpected model selection result.")
+
+    with open(
+        OUTPUT_DIR / "rf_threshold_stability.json",
+        encoding="utf-8",
+    ) as file:
+        stability = json.load(file)
+
+    if not (stability["original_cv_reproduced"] and stability["coverage_verified"]):
+        raise ValueError("Threshold stability verification failed.")
+
+    with open(
+        ROOT / "artifacts" / "split" / "metadata.json",
+        encoding="utf-8",
+    ) as file:
+        split_metadata = json.load(file)
+
+    configuration = {
+        "status": "frozen",
+        "target": "IsCanceled",
+        "positive_class": 1,
+        "raw_features": list(RAW_INPUTS),
+        "preprocessing": {
+            "task": "classification",
+            "scaled": True,
+        },
+        "selection_criterion": (
+            "Highest mean grouped CV F1, " "validation F1 as tie-breaker"
+        ),
+        "selected_configuration": best,
+        "comparison_configurations": configurations,
+        "threshold_decision": {
+            "selected": 0.50,
+            "alternative": 0.40,
+            "mean_cv_f1_improvement": stability["mean_f1_improvement"],
+            "improved_folds": stability["improved_folds"],
+            "reason": (
+                "Marginal F1 improvement does not justify "
+                "the increased false positive rate and "
+                "reduced precision and accuracy."
+            ),
+        },
+        "dataset": {
+            "source_sha256": split_metadata["source_sha256"],
+            "assignments_sha256": split_metadata["assignments_sha256"],
+            "partition_rows": split_metadata["rows"],
+        },
+        "environment": {
+            package: version(package)
+            for package in (
+                "numpy",
+                "pandas",
+                "scikit-learn",
+                "scipy",
+                "joblib",
+            )
+        },
+        "final_evaluation": {
+            "fit_partitions": ["train", "validation"],
+            "evaluation_partition": "test",
+            "evaluate_all_configurations": True,
+            "further_model_selection": False,
+        },
+    }
+
+    save_results(configuration, filename)
+
+    print("\nFinal classification configuration:")
+    print(json.dumps(best, indent=4))
+
+    print("\nFrozen configurations:", len(configurations))
+    print("Selected threshold: 0.50")
+    print("Configuration freeze: PASS")
+    print("Saved to:", OUTPUT_DIR / filename)
+
+
 # Command-line interface for classification experiments.
 def main():
     parser = argparse.ArgumentParser(
@@ -840,6 +1564,11 @@ def main():
             "select",
             "cv-tuned",
             "compare-cv",
+            "feature-importance",
+            "probability-analysis",
+            "error-analysis",
+            "threshold-stability",
+            "freeze",
         ],
         nargs="?",
         default="baseline",
@@ -893,6 +1622,16 @@ def main():
         run_tuned_cross_validation()
     elif args.command == "compare-cv":
         compare_cv_results()
+    elif args.command == "feature-importance":
+        run_feature_importance()
+    elif args.command == "probability-analysis":
+        run_probability_analysis()
+    elif args.command == "error-analysis":
+        run_error_analysis()
+    elif args.command == "threshold-stability":
+        run_threshold_stability()
+    elif args.command == "freeze":
+        freeze_configuration()
 
 
 if __name__ == "__main__":
