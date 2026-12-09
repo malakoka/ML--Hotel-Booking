@@ -166,6 +166,22 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 Preparation creates missing output directories. Tests require preparation to run
 first because they load generated objects and the local raw dataset.
 
+## PCA and LDA baseline comparison (Section 9)
+
+```powershell
+.\.venv\Scripts\python.exe pca_lda.py
+.\.venv\Scripts\python.exe -m unittest tests.test_pca_lda -v
+```
+
+Compares Logistic Regression and GaussianNB on IsCanceled using the original
+encoded features, PCA (95% variance, 20 of 124 components) and LDA (1 component),
+with the same grouped 5-fold CV and a separate validation score. It reads only
+train and validation records. Tables and figures are written to `outputs/pca_lda/`,
+and the six fitted pipelines to `artifacts/pca_lda/` (Git-ignored, so regenerate
+them before the discussion). Method, results, interpretation and the adapted
+scikit-learn examples are in `docs/pca_lda.md`. These are untuned baseline
+representation comparisons.
+
 ## Shared partitions and model development
 ### Gaussian Naive Bayes classification
 
