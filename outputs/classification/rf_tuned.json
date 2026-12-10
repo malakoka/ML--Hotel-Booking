@@ -1,0 +1,278 @@
+{
+    "accuracy": 0.7556153781441911,
+    "precision": 0.6968680089485458,
+    "recall": 0.7450667729718956,
+    "f1": 0.720161834120027,
+    "roc_auc": 0.8509066118428783,
+    "confusion_matrix": [
+        [
+            5244,
+            1626
+        ],
+        [
+            1279,
+            3738
+        ]
+    ],
+    "best_parameters": {
+        "model__n_estimators": 200,
+        "model__min_samples_leaf": 1,
+        "model__max_features": "sqrt",
+        "model__max_depth": 20,
+        "model__class_weight": "balanced"
+    },
+    "best_cv_f1": 0.7291332821950787,
+    "search_space": {
+        "model__n_estimators": [
+            100,
+            200,
+            300
+        ],
+        "model__max_depth": [
+            10,
+            20,
+            30,
+            null
+        ],
+        "model__min_samples_leaf": [
+            1,
+            2,
+            5,
+            10
+        ],
+        "model__max_features": [
+            "sqrt",
+            "log2",
+            0.3
+        ],
+        "model__class_weight": [
+            null,
+            "balanced"
+        ]
+    },
+    "tuning_time_seconds": 400.4450751999975,
+    "optimization_metric": "f1",
+    "optimization_method": "random",
+    "search_results": [
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 10,
+                "model__max_features": "sqrt",
+                "model__max_depth": 20,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6464379846385262,
+            "std_cv_f1": 0.014529617966525897
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 200,
+                "model__min_samples_leaf": 1,
+                "model__max_features": "log2",
+                "model__max_depth": 10,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7106573617604639,
+            "std_cv_f1": 0.009182271559568689
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 200,
+                "model__min_samples_leaf": 2,
+                "model__max_features": "sqrt",
+                "model__max_depth": null,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7190065340640015,
+            "std_cv_f1": 0.009945184884275902
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 5,
+                "model__max_features": "sqrt",
+                "model__max_depth": 20,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6543578957103673,
+            "std_cv_f1": 0.0049995259312519144
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 200,
+                "model__min_samples_leaf": 1,
+                "model__max_features": "sqrt",
+                "model__max_depth": 20,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7291332821950787,
+            "std_cv_f1": 0.006261428909555912
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 10,
+                "model__max_features": "sqrt",
+                "model__max_depth": 10,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.5987252588572488,
+            "std_cv_f1": 0.015023676919872822
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 200,
+                "model__min_samples_leaf": 10,
+                "model__max_features": "sqrt",
+                "model__max_depth": 20,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6443576287998807,
+            "std_cv_f1": 0.016362440834331995
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 200,
+                "model__min_samples_leaf": 2,
+                "model__max_features": 0.3,
+                "model__max_depth": 10,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.723887195181575,
+            "std_cv_f1": 0.004958679840208215
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 300,
+                "model__min_samples_leaf": 2,
+                "model__max_features": "sqrt",
+                "model__max_depth": 30,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6890157505393321,
+            "std_cv_f1": 0.009548098682444895
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 2,
+                "model__max_features": "log2",
+                "model__max_depth": 20,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7244249996499168,
+            "std_cv_f1": 0.009542789670773048
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 5,
+                "model__max_features": "sqrt",
+                "model__max_depth": 30,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.727396925921196,
+            "std_cv_f1": 0.00853279799329398
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 10,
+                "model__max_features": 0.3,
+                "model__max_depth": 10,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6316108210255303,
+            "std_cv_f1": 0.01892364387473853
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 300,
+                "model__min_samples_leaf": 5,
+                "model__max_features": "sqrt",
+                "model__max_depth": null,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6786171674560797,
+            "std_cv_f1": 0.011273625139742201
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 2,
+                "model__max_features": 0.3,
+                "model__max_depth": null,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7140513588015972,
+            "std_cv_f1": 0.008520241347568807
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 300,
+                "model__min_samples_leaf": 5,
+                "model__max_features": "log2",
+                "model__max_depth": 20,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6171997769226738,
+            "std_cv_f1": 0.013695033868265793
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 1,
+                "model__max_features": "sqrt",
+                "model__max_depth": 30,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7115624582924049,
+            "std_cv_f1": 0.00863885265199894
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 300,
+                "model__min_samples_leaf": 2,
+                "model__max_features": "sqrt",
+                "model__max_depth": 10,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6042109971383546,
+            "std_cv_f1": 0.01139478098770931
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 300,
+                "model__min_samples_leaf": 5,
+                "model__max_features": "sqrt",
+                "model__max_depth": 30,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.726312538562944,
+            "std_cv_f1": 0.010700742905003882
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 10,
+                "model__max_features": "log2",
+                "model__max_depth": 30,
+                "model__class_weight": "balanced"
+            },
+            "mean_cv_f1": 0.7170674648513901,
+            "std_cv_f1": 0.0066992399389007124
+        },
+        {
+            "parameters": {
+                "model__n_estimators": 100,
+                "model__min_samples_leaf": 2,
+                "model__max_features": "sqrt",
+                "model__max_depth": 30,
+                "model__class_weight": null
+            },
+            "mean_cv_f1": 0.6881921358977693,
+            "std_cv_f1": 0.010176934468156302
+        }
+    ]
+}
