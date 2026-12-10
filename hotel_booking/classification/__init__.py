@@ -30,13 +30,13 @@ from scipy.sparse import issparse
 from sklearn.calibration import calibration_curve
 from sklearn.metrics import brier_score_loss
 
-from .preprocessing import (
+from ..preprocessing import (
     RAW_INPUTS,
 )  # the 19 permitted features alredy defined by preprocessing
-from .preprocessing import make_preprocessor
+from ..preprocessing import make_preprocessor
 
 # Finds the main project folder, parent directory
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 # Directory for classification experiment results.
 OUTPUT_DIR = ROOT / "outputs" / "classification"
@@ -1808,7 +1808,3 @@ def main():
         freeze_configuration()
     elif args.command == "final-test":
         run_final_evaluation()
-
-
-if __name__ == "__main__":
-    main()

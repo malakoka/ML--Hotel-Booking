@@ -87,6 +87,7 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - prepare.py starts hotel_booking/workflow.py.
 - hotel_booking/data.py defines the source schema, parsing and quality flags.
 - hotel_booking/preprocessing.py supplies reusable feature and preprocessing factories.
+- The classification, clustering, and regression packages under hotel_booking/ contain task-specific code.
 - tests/test_preprocessing.py checks parsing, partition integrity and transformations.
 - eda.py is the earlier terminal inspection script; prepare.py is the complete workflow.
 - H2_Preprocessing_EDA_Report.pdf explains the existing preprocessing and EDA.

@@ -16,9 +16,9 @@ import pandas as pd
 from catboost import CatBoostRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from .preprocessing import BookingFeatures, CATEGORICAL
+from ..preprocessing import BookingFeatures, CATEGORICAL
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MODEL_DIR = Path("artifacts/regression/catboost")
 REPORT_DIR = Path("outputs/regression/catboost")
 
@@ -207,7 +207,3 @@ def main(argv=None):
     except (FileNotFoundError, ValueError, KeyError, catboost.CatBoostError) as error:
         parser.exit(2, f"Error: {error}\n")
     print(json.dumps(result, indent=2))
-
-
-if __name__ == "__main__":
-    main()
