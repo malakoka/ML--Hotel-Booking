@@ -1,0 +1,30 @@
+{
+  "deployment_choice": "catboost__tuned",
+  "test_rows": 11513,
+  "test_provenance": {
+    "records_sha256": "bca948024d1f24bd19791ad2096d5ec73bc52361435f68f0666d4f0b37d078c7",
+    "assignments_sha256": "ec9e27a55b210e7958c6d0e5d0cf47c398bb68d42c459672f0f2059d6a4b391f",
+    "metadata_sha256": "a0e00d0f5412d369acb9cd98b735de48c4181817f2629d01621db4bdd865b7c2"
+  },
+  "project_holdout_reused": true,
+  "models": [
+    {
+      "id": "knn__baseline",
+      "test_MAE": 20.91510136367584,
+      "test_MSE": 7155.496023264484,
+      "test_RMSE": 84.59016505046249,
+      "test_R2": -3.442678399704704,
+      "test_mean_residual": -4.65173473464779,
+      "test_negative_predictions": 0
+    },
+    {
+      "id": "knn__tuned",
+      "test_MAE": 17.347871499176374,
+      "test_MSE": 1834.040199395637,
+      "test_RMSE": 42.825695550634514,
+      "test_R2": -0.13871222226293622,
+      "test_mean_residual": -1.4025013171354257,
+      "test_negative_predictions": 0
+    }
+  ]
+}
