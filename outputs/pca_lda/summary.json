@@ -1,0 +1,24 @@
+{
+  "train_rows": 55930,
+  "validation_rows": 11887,
+  "train_groups": 33198,
+  "pca": {
+    "encoded_features": 124,
+    "components": 20,
+    "explained_variance": 0.9501439490540641
+  },
+  "positive_class": 1,
+  "cv": "StratifiedGroupKFold(5, shuffle, 42)",
+  "checks_passed": [
+    "no duplicate row IDs",
+    "no missing group IDs",
+    "correct partition labels",
+    "no shared train/validation groups",
+    "each training row scored once in CV",
+    "groups disjoint in every fold",
+    "fitted steps saw only fold rows",
+    "finite transformed values",
+    "predictions from target-free inputs",
+    "identical predictions after reload in a new process"
+  ]
+}
