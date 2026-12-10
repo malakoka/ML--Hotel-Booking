@@ -105,12 +105,9 @@ Python 3.13 is also supported by the pinned dependencies used for this run.
 This repository prepares the City Hotel dataset for the CSE382 machine learning
 project. It verifies the original data, creates grouped train/validation/test
 partitions, generates EDA tables and plots, and fits reusable preprocessing
-pipelines. Initial models include K-Means clustering, a Gaussian Naive Bayes
-cancellation classifier, and a CatBoost ADR regression baseline with training,
-validation, saved-model prediction and explicit final-test evaluation. Further
-algorithms, model comparisons, systematic tuning and the complete final application
-remain to be implemented. Exploratory PCA is included; model cross-validation is
-not yet implemented.
+pipelines. The ADR regression study compares Linear Regression, CatBoost, Random
+Forest, and supplementary K-Nearest Neighbors using grouped cross-validation,
+final evaluation, and saved-model prediction.
 
 Repository: https://github.com/malakoka/ML--Hotel-Booking
 
@@ -199,7 +196,12 @@ Baseline validation results are saved to
 
 The refactored pipeline reproduces the Milestone 1 results.
 
-### CatBoost ADR regression
+### ADR regression study
+
+Run `python main.py regression --help` for the regression commands. See the
+[ADR regression guide](docs/regression.md) and [comparison results](outputs/regression/study/report.md).
+
+### CatBoost ADR benchmark (Milestone 1)
 
 CatBoost is included in the shared `requirements.txt`. Run the regression tests:
 
@@ -257,9 +259,8 @@ No final-test CSV is read by training. Only after completing model selection run
 .\.venv\Scripts\python.exe -m hotel_booking.regression evaluate --split test
 ```
 
-The test command records results but does not technically prevent repeated use;
-keep the holdout reserved for the final evaluation. Three-model comparisons,
-group-aware CV, systematic tuning and regression PCA experiments are still needed.
+This command belongs to the historical CatBoost benchmark. The ADR regression
+study above provides grouped comparison, tuning, PCA and frozen final test evaluation.
 
 #### First real-data baseline (2026-11-03)
 

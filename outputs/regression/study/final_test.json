@@ -1,0 +1,76 @@
+{
+  "selected": "catboost__tuned",
+  "test_rows": 11513,
+  "test_provenance": {
+    "records_sha256": "bca948024d1f24bd19791ad2096d5ec73bc52361435f68f0666d4f0b37d078c7",
+    "assignments_sha256": "ec9e27a55b210e7958c6d0e5d0cf47c398bb68d42c459672f0f2059d6a4b391f",
+    "metadata_sha256": "a0e00d0f5412d369acb9cd98b735de48c4181817f2629d01621db4bdd865b7c2"
+  },
+  "linear_baseline_intercept": 92.81580650324271,
+  "linear_pca_explained_variance": 0.9501439490540641,
+  "models": [
+    {
+      "id": "linear_regression__baseline",
+      "test_MAE": 16.365263725903297,
+      "test_MSE": 577.9837008626982,
+      "test_RMSE": 24.041291580584815,
+      "test_R2": 0.6411435776282336,
+      "test_mean_residual": -0.027810168997612315,
+      "test_negative_predictions": 55
+    },
+    {
+      "id": "linear_regression__tuned",
+      "test_MAE": 16.332519319324593,
+      "test_MSE": 575.3486977660478,
+      "test_RMSE": 23.98642736561758,
+      "test_R2": 0.6427795887870105,
+      "test_mean_residual": 0.030243146209077656,
+      "test_negative_predictions": 54
+    },
+    {
+      "id": "catboost__baseline",
+      "test_MAE": 13.079976036680057,
+      "test_MSE": 604.1693522023645,
+      "test_RMSE": 24.579856635106,
+      "test_R2": 0.6248855254665528,
+      "test_mean_residual": -0.8893761807876092,
+      "test_negative_predictions": 48
+    },
+    {
+      "id": "catboost__tuned",
+      "test_MAE": 13.397839955747584,
+      "test_MSE": 1126.6778923853885,
+      "test_RMSE": 33.56602288602849,
+      "test_R2": 0.30047231950779707,
+      "test_mean_residual": -1.4143493498688482,
+      "test_negative_predictions": 45
+    },
+    {
+      "id": "random_forest__baseline",
+      "test_MAE": 14.695427189675334,
+      "test_MSE": 2350.1452075716766,
+      "test_RMSE": 48.47829625277353,
+      "test_R2": -0.45914962651112523,
+      "test_mean_residual": -1.9718034943932352,
+      "test_negative_predictions": 0
+    },
+    {
+      "id": "random_forest__tuned",
+      "test_MAE": 13.248525094283234,
+      "test_MSE": 423.07425168946537,
+      "test_RMSE": 20.56876884233632,
+      "test_R2": 0.7373231941795539,
+      "test_mean_residual": 1.0761486826482605,
+      "test_negative_predictions": 0
+    },
+    {
+      "id": "linear_regression__pca",
+      "test_MAE": 21.24060264623594,
+      "test_MSE": 895.6832175462679,
+      "test_RMSE": 29.927967146905715,
+      "test_R2": 0.4438914548155384,
+      "test_mean_residual": 1.0181548242925558,
+      "test_negative_predictions": 0
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+column,type,meaning,decision,availability,reason,potential_leakage
+IsCanceled,binary target,"Final cancellation indicator: 1 canceled, 0 otherwise",Exclude,Later or outcome-dependent,Classification target; excluded from all task inputs and cluster selection.,Post-booking information
+LeadTime,count,Days between booking creation and planned arrival,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+ArrivalDateYear,calendar,Planned arrival year,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+ArrivalDateMonth,category,Planned arrival month name,Derive cyclical calendar fields,Planned arrival date,Cyclical encodings preserve the December to January boundary.,Later amendments
+ArrivalDateWeekNumber,calendar,Planned arrival week number,Exclude,Planned calendar,Redundant calendar encoding; use cyclic month/weekday and year.,Redundant with the date used by the model
+ArrivalDateDayOfMonth,calendar,Planned arrival day of month,Derive cyclical calendar fields,Planned arrival date,Used with year and month to derive the planned weekday.,Later amendments
+StaysInWeekendNights,count,Booked/stayed weekend nights,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+StaysInWeekNights,count,Booked/stayed weekday nights,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+Adults,count,Adult guest count,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+Children,count,Child guest count,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+Babies,count,Baby guest count,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+Meal,category,Meal package code,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+Country,category,Country of origin; may only be confirmed at check-in,Exclude,Unverified at booking,"Retained for EDA, omitted from conservative early inputs: article warns nationality may be learned at check-in.",May be recorded or revised later
+MarketSegment,category,Booking market segment,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+DistributionChannel,category,Booking distribution channel,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+IsRepeatedGuest,binary,Guest profile existed before this booking,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+PreviousCancellations,count,Earlier canceled bookings linked to the guest,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+PreviousBookingsNotCanceled,count,Earlier non-canceled bookings linked to the guest,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+ReservedRoomType,category,Reserved room-type code,Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+AssignedRoomType,category,Assigned room-type code,Exclude,Later or outcome-dependent,Operational assignment can change after reservation; omitted conservatively.,Post-booking information
+BookingChanges,count,Amendments accumulated before check-in/cancellation,Exclude,Later or outcome-dependent,Cumulative later amendments are not known at booking creation.,Post-booking information
+DepositType,category,Deposit category engineered from payment transactions,Exclude,Later or outcome-dependent,Payment-derived category can incorporate later payments and stay cost; omitted.,Post-booking information
+Agent,identifier,Travel-agency code; NULL means no agency applies,Include,Assumed known at booking,Encode agency as a category. The absence of an agency is a valid value.,Later amendments or metadata assignment
+Company,identifier,Booking/paying company code; NULL means not applicable,Derive HasCompany,If company affiliation is known at booking,Retain company affiliation without high-cardinality company IDs.,Later payer assignment
+DaysInWaitingList,count,Waiting time until booking confirmation,Exclude,Later or outcome-dependent,Eventual waiting duration is unavailable at initial booking request.,Post-booking information
+CustomerType,category,"Contract, group, transient, or transient-party booking",Include,Assumed known at booking,Team booking-time whitelist and shared feature schema.,Later amendments or metadata assignment
+ADR,numeric target,Recorded average daily rate; not total booking revenue,Target,Recorded rate,Regression target; excluded from both supervised inputs and outcome-free clustering.,Direct target
+RequiredCarParkingSpaces,count,Requested parking spaces,Exclude,Unverified at booking,Requests can change; CSV does not establish a creation-time value.,May be recorded or revised later
+TotalOfSpecialRequests,count,Recorded number of special requests,Exclude,Unverified at booking,Request count can change; CSV does not establish a creation-time value.,May be recorded or revised later
+ReservationStatus,outcome,Final reservation status,Exclude,Later or outcome-dependent,Final outcome directly reveals cancellation.,Post-booking information
+ReservationStatusDate,date,Date the final reservation status was set,Exclude,Later or outcome-dependent,Final-outcome timing; not an early booking input.,Post-booking information

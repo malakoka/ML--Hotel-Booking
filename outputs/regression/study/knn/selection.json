@@ -1,0 +1,94 @@
+{
+  "purpose": "Supplementary KNN comparison. Excluded from the original deployment selection.",
+  "parent_selection_sha256": "9aa5e2e468a5d34aa1b1273b711e25127ec941810f3cfc586a4a257a8833f5b6",
+  "parent_cv_folds_sha256": "afa998dceaa8e2fd0596d0c8ecaef3d5b511a3304ff2291ee7ac5d578e870f85",
+  "deployment_choice": "catboost__tuned",
+  "cv": "GroupKFold(5, shuffle=True, random_state=42)",
+  "dataset_sha256": {
+    "data/processed/train.csv": "9137081c7864c1ffb79e3fcdd7a6e357b26ad4c13c005680be285f948e89053f",
+    "data/processed/validation.csv": "92646ead837e98c3320c57c99da3ab8e490547993db925828185779b166e5d34",
+    "artifacts/split/assignments.csv": "ec9e27a55b210e7958c6d0e5d0cf47c398bb68d42c459672f0f2059d6a4b391f",
+    "artifacts/split/metadata.json": "a0e00d0f5412d369acb9cd98b735de48c4181817f2629d01621db4bdd865b7c2"
+  },
+  "versions": {
+    "python": "3.14.0",
+    "pandas": "3.1.0",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "catboost": "1.2.10",
+    "joblib": "1.6.0",
+    "matplotlib": "3.11.2"
+  },
+  "models": [
+    {
+      "id": "knn__baseline",
+      "model": "knn",
+      "stage": "baseline",
+      "features": 124,
+      "cv_MAE": 15.142274800084218,
+      "cv_MSE": 1212.0495647630464,
+      "cv_RMSE": 32.72916751407109,
+      "cv_R2": 0.4647966798022928,
+      "cv_MAE_std": 0.34144835540243457,
+      "cv_MSE_std": 975.2754460791392,
+      "cv_RMSE_std": 11.868073078597057,
+      "cv_R2_std": 0.13516076565372911,
+      "validation_MAE": 15.6207041305628,
+      "validation_MSE": 712.1725579961301,
+      "validation_RMSE": 26.68656137452201,
+      "validation_R2": 0.5393984785970017,
+      "fit_seconds": 1.053873900000326,
+      "tuning_seconds": 0.0,
+      "changes": {},
+      "model_parameters": {
+        "algorithm": "brute",
+        "leaf_size": 30,
+        "metric": "minkowski",
+        "metric_params": null,
+        "n_jobs": 2,
+        "n_neighbors": 5,
+        "p": 2,
+        "weights": "uniform"
+      },
+      "file": "knn__baseline.joblib",
+      "sha256": "c1755ee9095703ca6ae38221e2695eeba54c9f92d96072207182014a4bb9d2a6"
+    },
+    {
+      "id": "knn__tuned",
+      "model": "knn",
+      "stage": "tuned",
+      "features": 124,
+      "cv_MAE": 14.776964477298455,
+      "cv_MSE": 1127.7247617326339,
+      "cv_RMSE": 31.212883991130592,
+      "cv_R2": 0.5183406211337814,
+      "cv_MAE_std": 0.3137829205192547,
+      "cv_MSE_std": 1002.1319679480109,
+      "cv_RMSE_std": 12.388730148358919,
+      "cv_R2_std": 0.14208305148448605,
+      "validation_MAE": 14.461507456639117,
+      "validation_MSE": 553.3806551106217,
+      "validation_RMSE": 23.524044191223194,
+      "validation_R2": 0.6420980157166836,
+      "fit_seconds": 1.1050618000008399,
+      "tuning_seconds": 83.05151599999954,
+      "changes": {
+        "model__n_neighbors": 12,
+        "model__weights": "distance"
+      },
+      "model_parameters": {
+        "algorithm": "brute",
+        "leaf_size": 30,
+        "metric": "minkowski",
+        "metric_params": null,
+        "n_jobs": 2,
+        "n_neighbors": 12,
+        "p": 2,
+        "weights": "distance"
+      },
+      "file": "knn__tuned.joblib",
+      "sha256": "473f9547a098c328a0a64a447e883c34dbd349065f95553b0a7b4005f2e1d069"
+    }
+  ]
+}
