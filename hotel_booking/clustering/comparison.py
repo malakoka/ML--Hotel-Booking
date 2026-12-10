@@ -14,11 +14,11 @@ from scipy.cluster.hierarchy import dendrogram
 from sklearn.exceptions import ConvergenceWarning
 from threadpoolctl import threadpool_limits
 
-from .clustering import SEED, plt, sample_indices
-from .clustering_benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
+from . import SEED, plt, sample_indices
+from .benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
                                     evaluate_labels, load_benchmark_records, unseen_validation, write_report)
-from .clustering_methods import METHODS, make_mixed_preprocessor
-from .preprocessing import make_preprocessor
+from .methods import METHODS, make_mixed_preprocessor
+from ..preprocessing import make_preprocessor
 
 DEFAULT_OUTPUT = Path("tmp/clustering-comparison")
 
@@ -212,7 +212,7 @@ def main():
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Directory for benchmark runs")
     parser.add_argument("--methods", nargs="+", choices=tuple(METHODS), default=tuple(METHODS))
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     try:
         path = run(root, root / args.output, tuple(dict.fromkeys(args.methods)))
     except FileNotFoundError as error:

@@ -15,10 +15,10 @@ import sklearn
 from sklearn.cluster import KMeans
 from threadpoolctl import threadpool_limits
 
-from .clustering import BASELINE_K, SEED, internal_metrics, read_partition, sample_indices
-from .clustering_audit import validate_split
-from .data import sha256
-from .preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
+from . import BASELINE_K, SEED, internal_metrics, read_partition, sample_indices
+from .audit import validate_split
+from ..data import sha256
+from ..preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
 
 COMMON_FIT_ROWS = 8_000
 COMMON_FIT_SEED = 1729
@@ -204,7 +204,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Directory for report.json")
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     output = root / args.output
     try:
         run(root, output)

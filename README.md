@@ -10,11 +10,11 @@ agreement table in the same directory.
 
 ```powershell
 $stabilityReport = 'tmp/clustering-stability/<run-id>/report.json'
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final fit --stability-report $stabilityReport
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final fit --stability-report $stabilityReport
 
 $finalRun = 'artifacts/clustering/final/<run-id>'
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final show --run $finalRun
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final show --run $finalRun
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
 ```
 
 Use the run directory printed by fit when setting the final run path. For new
@@ -44,11 +44,11 @@ encoded variance and serves as a visualization of the fitted assignments.
 
 ## Milestone 2 clustering comparison
 
-After preparing H2 and installing `requirements-clustering.txt`, run the six
-baseline and tuning comparisons from the repository root.
+After installing `requirements.txt` and preparing H2, run the six baseline
+and tuning comparisons from the repository root.
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_comparison
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.comparison
 ```
 
 The command prints the run directory containing the comparison table, complete
@@ -119,11 +119,11 @@ Repository: https://github.com/malakoka/ML--Hotel-Booking
 Run these commands from the repository folder. The original preparation recorded
 Python 3.14.0; the clustering contribution was reproduced and tested on Python
 3.13.14. The commands below use Python 3.13, which is installed on this computer.
-requirements.txt pins the analysis library versions.
+`requirements.txt` pins the project's analysis and modeling dependencies.
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 New-Item -ItemType Directory -Force -Path data/raw | Out-Null
 Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booking-demand-Case-Study/master/H2.csv' -OutFile 'data/raw/H2.csv'
 .\.venv\Scripts\python.exe prepare.py
@@ -133,14 +133,6 @@ Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booki
 If an existing environment works, skip its creation. If the original H2.csv is
 already available, place it at data/raw/H2.csv and skip the download command.
 Do not replace it with a combined H1/H2 dataset or a differently cleaned version.
-
-The full test suite uses CatBoost from `requirements-regression.txt`. For
-development on `Clustering-Final`, install `requirements-clustering.txt` in the
-same environment to add `kmodes` for the planned K-Prototypes comparison.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-clustering.txt
-```
 
 Expected source: 79,330 records and 31 original columns.
 Expected SHA-256:
@@ -165,7 +157,8 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - artifacts/preprocessing/ contains regenerated fitted preprocessing and PCA objects.
 
 Preparation creates missing output directories. Tests require preparation to run
-first because they load generated objects and the local raw dataset.
+first because they load generated objects and the local raw dataset. Prediction
+tests also require the [classification artifact setup](docs/classification.md#artifact-setup).
 
 ## Shared partitions and model development
 ### Gaussian Naive Bayes classification
@@ -192,10 +185,9 @@ The refactored pipeline reproduces the Milestone 1 results.
 
 ### CatBoost ADR regression
 
-Install the additional dependency into the project environment:
+CatBoost is included in the shared `requirements.txt`. Run the regression tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_regression.py -v
 ```
 

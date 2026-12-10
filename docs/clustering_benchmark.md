@@ -4,7 +4,7 @@ From the repository root on `Clustering-Final`, use the verified H2 download and
 run `prepare.py` once before running the benchmark.
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_benchmark
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.benchmark
 ```
 
 The command writes `tmp/clustering-benchmark/report.json` and prints the saved
@@ -82,8 +82,8 @@ starts from the common sample and inspects cluster sizes alongside the scores.
 ## Six-method comparison
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-clustering.txt
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_comparison
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.comparison
 ```
 
 The command compares all six methods. For a targeted run, pass `--methods`

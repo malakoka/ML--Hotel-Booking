@@ -3,7 +3,7 @@
 Run from the repository root and pass the `report.json` from the feature-sensitivity study.
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_stability --sensitivity-report '<path-to-sensitivity-report.json>'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.stability --sensitivity-report '<path-to-sensitivity-report.json>'
 ```
 
 The shortlist contains the three-cluster K-Means and four-cluster K-Prototypes

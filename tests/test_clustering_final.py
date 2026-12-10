@@ -8,7 +8,7 @@ import pandas as pd
 from scipy import sparse
 from threadpoolctl import threadpool_limits
 
-from hotel_booking.clustering_final import MODEL_FILE, make_segmentation, predict_bookings
+from hotel_booking.clustering.final import MODEL_FILE, make_segmentation, predict_bookings
 from test_clustering import example_bookings
 
 

@@ -13,13 +13,13 @@ from scipy import sparse
 from sklearn.metrics import adjusted_rand_score
 from threadpoolctl import threadpool_limits
 
-from .clustering import SEED, plt, profile_clusters, sample_indices
-from .clustering_benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
+from . import SEED, plt, profile_clusters, sample_indices
+from .benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
                                     evaluate_labels, load_benchmark_records, unseen_validation, write_report)
-from .clustering_comparison import fit_trial
-from .clustering_geometry import BABY_WEIGHTS, BLOCK_DISTANCE_LIMIT, MAX_STANDARDIZED_VALUE, FeatureWeights
-from .clustering_methods import METHODS, make_mixed_preprocessor, neighbor_distances
-from .preprocessing import BookingFeatures, make_preprocessor
+from .comparison import fit_trial
+from .geometry import BABY_WEIGHTS, BLOCK_DISTANCE_LIMIT, MAX_STANDARDIZED_VALUE, FeatureWeights
+from .methods import METHODS, make_mixed_preprocessor, neighbor_distances
+from ..preprocessing import BookingFeatures, make_preprocessor
 
 DEFAULT_OUTPUT = Path("tmp/clustering-sensitivity")
 VARIANTS = {f"{name}_{baby}": (balanced, weight)
@@ -242,7 +242,7 @@ def main():
     parser.add_argument("--comparison-report", type=Path, required=True, help="Report from the six-method comparison")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Directory for sensitivity runs")
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     try:
         path = run(root, root / args.output, root / args.comparison_report)
     except (OSError, ValueError, KeyError) as error:

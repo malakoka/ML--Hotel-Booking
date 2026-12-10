@@ -13,14 +13,14 @@ from sklearn.metrics import adjusted_rand_score
 from sklearn.model_selection import GroupShuffleSplit
 from threadpoolctl import threadpool_limits
 
-from .clustering import SEED, plt, profile_clusters, sample_indices
-from .clustering_benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
+from . import SEED, plt, profile_clusters, sample_indices
+from .benchmark import (COMMON_FIT_ROWS, COMMON_FIT_SEED, SILHOUETTE_ROWS, THREAD_LIMIT,
                                     evaluate_labels, load_benchmark_records, write_report)
-from .clustering_geometry import FeatureWeights
-from .clustering_methods import METHODS, make_mixed_preprocessor
-from .clustering_stability_metrics import aligned_jaccards, booking_rule_overlaps, stability_summary
-from .data import arrival_dates
-from .preprocessing import BookingFeatures, make_preprocessor
+from .geometry import FeatureWeights
+from .methods import METHODS, make_mixed_preprocessor
+from .stability_metrics import aligned_jaccards, booking_rule_overlaps, stability_summary
+from ..data import arrival_dates
+from ..preprocessing import BookingFeatures, make_preprocessor
 
 DEFAULT_OUTPUT = Path("tmp/clustering-stability")
 SEEDS = (7, 21, 84, 123)
@@ -195,7 +195,7 @@ def main():
     parser.add_argument("--sensitivity-report", type=Path, required=True, help="Report from the feature-sensitivity study")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Directory for stability runs")
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     try:
         path = run(root, root / args.output, root / args.sensitivity_report)
     except (KeyError, OSError, ValueError) as error:

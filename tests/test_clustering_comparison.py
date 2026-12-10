@@ -4,8 +4,8 @@ from unittest.mock import patch
 import numpy as np
 from scipy import sparse
 
-from hotel_booking.clustering_comparison import comparison_rows, ranking_key, search_method
-from hotel_booking.clustering_methods import METHODS, make_mixed_preprocessor
+from hotel_booking.clustering.comparison import comparison_rows, ranking_key, search_method
+from hotel_booking.clustering.methods import METHODS, make_mixed_preprocessor
 from hotel_booking.preprocessing import make_preprocessor
 from test_clustering import example_bookings
 
@@ -35,7 +35,7 @@ class ClusteringComparisonTests(unittest.TestCase):
                       "clusters": params["n_clusters"]}
             return {"parameters": params, "status": "fitted", "fit_scores": scores, "model_fit_seconds": 1}, object()
 
-        with patch("hotel_booking.clustering_comparison.fit_trial", side_effect=trial):
+        with patch("hotel_booking.clustering.comparison.fit_trial", side_effect=trial):
             result, _, _ = search_method("kmeans", method, None, None, None)
         baseline, tuned = comparison_rows({"kmeans": result})
         self.assertTrue(baseline["selected"])

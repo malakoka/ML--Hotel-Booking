@@ -398,9 +398,6 @@ def run(root):
     }
     write_json(root / "outputs/eda/summary.json", summary)
     print("[6/7] Save audit manifest, environments and beginner guide.", flush=True)
-    versions = summary["versions"]
-    (root / "requirements.txt").write_text("\n".join(f"{name}=={versions[name]}" for name in
-        ["pandas", "numpy", "matplotlib", "scikit-learn", "scipy", "joblib"]) + "\n", encoding="utf-8")
     commands = [".\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt",
                 ".\\.venv\\Scripts\\python.exe prepare.py",
                 ".\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v"]

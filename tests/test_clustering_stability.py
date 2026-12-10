@@ -3,8 +3,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from hotel_booking.clustering_stability import grouped_samples, unseen_probe
-from hotel_booking.clustering_stability_metrics import aligned_jaccards, booking_rule_overlaps, stability_summary
+from hotel_booking.clustering.stability import grouped_samples, unseen_probe
+from hotel_booking.clustering.stability_metrics import aligned_jaccards, booking_rule_overlaps, stability_summary
 from hotel_booking.preprocessing import BookingFeatures
 from test_clustering import example_bookings
 

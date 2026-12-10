@@ -11,8 +11,8 @@ from sklearn.model_selection import ParameterGrid
 from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 
-from .clustering import BASELINE_K, SEED
-from .preprocessing import (CLUSTER_BINARY, CLUSTER_CATEGORICAL, CLUSTER_CYCLIC,
+from . import BASELINE_K, SEED
+from ..preprocessing import (CLUSTER_BINARY, CLUSTER_CATEGORICAL, CLUSTER_CYCLIC,
                             CLUSTER_LOG, CLUSTER_NUMERIC, BookingFeatures, numeric_pipeline)
 
 MIXED_NUMERIC_COUNT = len(CLUSTER_NUMERIC + CLUSTER_LOG + CLUSTER_BINARY + CLUSTER_CYCLIC)
