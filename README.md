@@ -1,5 +1,63 @@
 # City Hotel (H2): preprocessing and exploratory analysis
 
+## Final clustering and inference
+
+The final segmentation is K-Means with three clusters, seed 42, ten restarts,
+and zero distance weight for Babies. The fit command applies this configuration
+and the historical three-cluster baseline to all 79,330 H2 bookings. Use the
+stability report from [Step 5](docs/clustering_stability.md), with its
+agreement table in the same directory.
+
+```powershell
+$stabilityReport = 'tmp/clustering-stability/<run-id>/report.json'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final fit --stability-report $stabilityReport
+
+$finalRun = 'artifacts/clustering/final/<run-id>'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final show --run $finalRun
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
+```
+
+Use the run directory printed by fit when setting the final run path. For new
+bookings, supply a CSV with the source column names in the preprocessing
+whitelist. The selected model can assign a cluster without the Babies column.
+Outcome columns are ignored. The predictions preserve input order and use
+source_row_id when the input supplies it. The locally generated directory
+contains the saved preprocessing and model, the display PCA, both sets of
+booking assignments, and the full report. The report records the Step 5
+validation evidence separately from the descriptive H2 fit. All full-H2
+assignments were reproduced after reloading the pipeline.
+
+| Selected cluster | Bookings | Share | Median lead time | Median stay |
+|---|---:|---:|---:|---:|
+| 0 | 5,083 | 6.4% | 64 days | 3 nights |
+| 1 | 51,680 | 65.1% | 110 days | 3 nights |
+| 2 | 22,567 | 28.4% | 13 days | 2 nights |
+
+The two full-H2 fits agree closely (ARI 0.9976). Both have a silhouette of
+0.1997 on the same 3,000-row sample in the baby-free scoring geometry.
+Cluster 0 closely follows the rule Children > 0 (Jaccard 0.9955). The two
+larger groups show distinct lead-time and stay profiles and only partially
+overlap with any single rule tested. The PCA figure shows 37.3% of the
+encoded variance and serves as a visualization of the fitted assignments.
+
+[Baseline comparison](outputs/clustering/final/comparison.csv) · [Profiles](outputs/clustering/final/cluster_profiles.csv) · [Rule overlap](outputs/clustering/final/rule_overlap.csv) · [PCA figure](outputs/clustering/final/segmentation_pca.png)
+
+## Milestone 2 clustering comparison
+
+After installing `requirements.txt` and preparing H2, run the six baseline
+and tuning comparisons from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.comparison
+```
+
+The command prints the run directory containing the comparison table, complete
+trial report, and dendrogram. See [the clustering benchmark](docs/clustering_benchmark.md)
+for the search grids, scoring protocol, and single-method commands.
+
+Use the comparison report as input to the [Step 4 feature-sensitivity study](docs/clustering_sensitivity.md).
+It tests how feature weighting and removing `Babies` change the benchmark solutions.
+
 ## Milestone 1 clustering contribution
 
 The initial K-Means experiment is runnable with:
@@ -61,7 +119,7 @@ Repository: https://github.com/malakoka/ML--Hotel-Booking
 Run these commands from the repository folder. The original preparation recorded
 Python 3.14.0; the clustering contribution was reproduced and tested on Python
 3.13.14. The commands below use Python 3.13, which is installed on this computer.
-requirements.txt pins the analysis library versions.
+`requirements.txt` pins the project's analysis and modeling dependencies.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -87,6 +145,7 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - prepare.py starts hotel_booking/workflow.py.
 - hotel_booking/data.py defines the source schema, parsing and quality flags.
 - hotel_booking/preprocessing.py supplies reusable feature and preprocessing factories.
+- The classification, clustering, and regression packages under hotel_booking/ contain task-specific code.
 - tests/test_preprocessing.py checks parsing, partition integrity and transformations.
 - eda.py is the earlier terminal inspection script; prepare.py is the complete workflow.
 - H2_Preprocessing_EDA_Report.pdf explains the existing preprocessing and EDA.
@@ -98,7 +157,8 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - artifacts/preprocessing/ contains regenerated fitted preprocessing and PCA objects.
 
 Preparation creates missing output directories. Tests require preparation to run
-first because they load generated objects and the local raw dataset.
+first because they load generated objects and the local raw dataset. Prediction
+tests also require the [classification artifact setup](docs/classification.md#artifact-setup).
 
 ## Shared partitions and model development
 ### Gaussian Naive Bayes classification
@@ -125,10 +185,9 @@ The refactored pipeline reproduces the Milestone 1 results.
 
 ### CatBoost ADR regression
 
-Install the additional dependency into the project environment:
+CatBoost is included in the shared `requirements.txt`. Run the regression tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_regression.py -v
 ```
 

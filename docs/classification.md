@@ -47,7 +47,7 @@ validation bookings and evaluated on 11,513 held-out bookings.
 | File | Responsibility |
 |---|---|
 | hotel_booking/classification.py | Training, tuning, analysis and evaluation |
-| hotel_booking/classification_predict.py | Model loading and prediction |
+| hotel_booking/classification/predict.py | Model loading and prediction |
 | hotel_booking/preprocessing.py | Shared feature generation and preprocessing |
 | tests/test_classification.py | Classification tests |
 | tests/test_classification_predict.py | Prediction and integrity tests |
@@ -72,7 +72,7 @@ The final model was evaluated using Python 3.14.7.
 Initialize the predictor once when the application starts.
 
 ```python
-from hotel_booking.classification_predict import ClassificationPredictor
+from hotel_booking.classification.predict import ClassificationPredictor
 
 predictor = ClassificationPredictor()
 ```
@@ -182,7 +182,7 @@ from hotel_booking.classification import (
     get_baseline_models,
     load_partition,
 )
-from hotel_booking.classification_predict import (
+from hotel_booking.classification.predict import (
     ROOT,
     read_configuration,
     validate_pipeline,
@@ -237,7 +237,7 @@ print("Frozen classification model regenerated.")
 Register the generated artifact:
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.classification_predict register
+.\.venv\Scripts\python.exe -m hotel_booking.classification.predict register
 ```
 
 This procedure regenerates only the selected model without

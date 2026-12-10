@@ -23,8 +23,8 @@ from sklearn.metrics import davies_bouldin_score, silhouette_score
 from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
 
-from .data import sha256
-from .preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
+from ..data import sha256
+from ..preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
 
 SEED = 42
 BASELINE_K = 3
