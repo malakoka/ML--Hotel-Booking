@@ -10,7 +10,7 @@ Connect them to the team's separate tuning work before choosing a final model.
 ```powershell
 .\.venv\Scripts\python.exe prepare.py          # only if data/processed/ is missing
 .\.venv\Scripts\python.exe pca_lda.py
-.\.venv\Scripts\python.exe -m unittest tests.test_pca_lda -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_pca_lda.py" -v
 ```
 
 `pca_lda.py` creates its output folders. It writes tables and figures to
@@ -62,7 +62,7 @@ encoded columns**:
 
 The output is a sparse matrix. `to_dense` turns it into a normal array, because
 full-SVD PCA, LDA and GaussianNB need dense input. `to_dense` lives in
-`hotel_booking/pca_lda.py`, so saved pipelines can be loaded again in a fresh process.
+`hotel_booking/classification/pca_lda.py`, so saved pipelines can be loaded again in a fresh process.
 
 ## PCA: explained variance and the number of components
 

@@ -10,11 +10,11 @@ agreement table in the same directory.
 
 ```powershell
 $stabilityReport = 'tmp/clustering-stability/<run-id>/report.json'
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final fit --stability-report $stabilityReport
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final fit --stability-report $stabilityReport
 
 $finalRun = 'artifacts/clustering/final/<run-id>'
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final show --run $finalRun
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final show --run $finalRun
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.final predict --run $finalRun --input data/raw/H2.csv --output tmp/h2-final-predictions.csv
 ```
 
 Use the run directory printed by fit when setting the final run path. For new
@@ -44,11 +44,11 @@ encoded variance and serves as a visualization of the fitted assignments.
 
 ## Milestone 2 clustering comparison
 
-After preparing H2 and installing `requirements-clustering.txt`, run the six
-baseline and tuning comparisons from the repository root.
+After installing `requirements.txt` and preparing H2, run the six baseline
+and tuning comparisons from the repository root.
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_comparison
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.comparison
 ```
 
 The command prints the run directory containing the comparison table, complete
@@ -105,12 +105,9 @@ Python 3.13 is also supported by the pinned dependencies used for this run.
 This repository prepares the City Hotel dataset for the CSE382 machine learning
 project. It verifies the original data, creates grouped train/validation/test
 partitions, generates EDA tables and plots, and fits reusable preprocessing
-pipelines. Initial models include K-Means clustering, a Gaussian Naive Bayes
-cancellation classifier, and a CatBoost ADR regression baseline with training,
-validation, saved-model prediction and explicit final-test evaluation. Further
-algorithms, model comparisons, systematic tuning and the complete final application
-remain to be implemented. Exploratory PCA is included; model cross-validation is
-not yet implemented.
+pipelines. The ADR regression study compares Linear Regression, CatBoost, Random
+Forest, and supplementary K-Nearest Neighbors using grouped cross-validation,
+final evaluation, and saved-model prediction.
 
 Repository: https://github.com/malakoka/ML--Hotel-Booking
 
@@ -119,11 +116,11 @@ Repository: https://github.com/malakoka/ML--Hotel-Booking
 Run these commands from the repository folder. The original preparation recorded
 Python 3.14.0; the clustering contribution was reproduced and tested on Python
 3.13.14. The commands below use Python 3.13, which is installed on this computer.
-requirements.txt pins the analysis library versions.
+`requirements.txt` pins the project's analysis and modeling dependencies.
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 New-Item -ItemType Directory -Force -Path data/raw | Out-Null
 Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booking-demand-Case-Study/master/H2.csv' -OutFile 'data/raw/H2.csv'
 .\.venv\Scripts\python.exe prepare.py
@@ -133,14 +130,6 @@ Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/afaq-ahmad/Hotel-booki
 If an existing environment works, skip its creation. If the original H2.csv is
 already available, place it at data/raw/H2.csv and skip the download command.
 Do not replace it with a combined H1/H2 dataset or a differently cleaned version.
-
-The full test suite uses CatBoost from `requirements-regression.txt`. For
-development on `Clustering-Final`, install `requirements-clustering.txt` in the
-same environment to add `kmodes` for the planned K-Prototypes comparison.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-clustering.txt
-```
 
 Expected source: 79,330 records and 31 original columns.
 Expected SHA-256:
@@ -153,6 +142,7 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - prepare.py starts hotel_booking/workflow.py.
 - hotel_booking/data.py defines the source schema, parsing and quality flags.
 - hotel_booking/preprocessing.py supplies reusable feature and preprocessing factories.
+- The classification, clustering, and regression packages under hotel_booking/ contain task-specific code.
 - tests/test_preprocessing.py checks parsing, partition integrity and transformations.
 - eda.py is the earlier terminal inspection script; prepare.py is the complete workflow.
 - H2_Preprocessing_EDA_Report.pdf explains the existing preprocessing and EDA.
@@ -164,13 +154,14 @@ Variable definitions: https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/
 - artifacts/preprocessing/ contains regenerated fitted preprocessing and PCA objects.
 
 Preparation creates missing output directories. Tests require preparation to run
-first because they load generated objects and the local raw dataset.
+first because they load generated objects and the local raw dataset. Prediction
+tests also require the [classification artifact setup](docs/classification.md#artifact-setup).
 
 ## PCA and LDA baseline comparison (Section 9)
 
 ```powershell
 .\.venv\Scripts\python.exe pca_lda.py
-.\.venv\Scripts\python.exe -m unittest tests.test_pca_lda -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_pca_lda.py" -v
 ```
 
 Compares Logistic Regression and GaussianNB on IsCanceled using the original
@@ -205,12 +196,16 @@ Baseline validation results are saved to
 
 The refactored pipeline reproduces the Milestone 1 results.
 
-### CatBoost ADR regression
+### ADR regression study
 
-Install the additional dependency into the project environment:
+Run `python main.py regression --help` for the regression commands. See the
+[ADR regression guide](docs/regression.md) and [comparison results](outputs/regression/study/report.md).
+
+### CatBoost ADR benchmark (Milestone 1)
+
+CatBoost is included in the shared `requirements.txt`. Run the regression tests:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-regression.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_regression.py -v
 ```
 
@@ -264,9 +259,8 @@ No final-test CSV is read by training. Only after completing model selection run
 .\.venv\Scripts\python.exe -m hotel_booking.regression evaluate --split test
 ```
 
-The test command records results but does not technically prevent repeated use;
-keep the holdout reserved for the final evaluation. Three-model comparisons,
-group-aware CV, systematic tuning and regression PCA experiments are still needed.
+This command belongs to the historical CatBoost benchmark. The ADR regression
+study above provides grouped comparison, tuning, PCA and frozen final test evaluation.
 
 #### First real-data baseline (2026-11-03)
 

@@ -9,10 +9,13 @@ from unittest import mock
 import numpy as np
 import pandas as pd
 
-from hotel_booking import pca_lda
+from hotel_booking.classification import pca_lda
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPERIMENT_FILES = [ROOT / "hotel_booking" / "pca_lda.py", ROOT / "pca_lda.py"]
+EXPERIMENT_FILES = [
+    ROOT / "hotel_booking" / "classification" / "pca_lda.py",
+    ROOT / "pca_lda.py",
+]
 
 
 def bookings(count=80):

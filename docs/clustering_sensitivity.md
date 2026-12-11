@@ -4,7 +4,7 @@ Run the six-method comparison first. Pass the `report.json` from that run to the
 sensitivity command at the repository root.
 
 ```powershell
-.\.venv\Scripts\python.exe -m hotel_booking.clustering_sensitivity --comparison-report '<path-to-comparison-report.json>'
+.\.venv\Scripts\python.exe -m hotel_booking.clustering.sensitivity --comparison-report '<path-to-comparison-report.json>'
 ```
 
 The command verifies the input fingerprints and the fit and scoring row IDs. It

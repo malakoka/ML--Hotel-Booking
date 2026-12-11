@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import sparse
 
-from .preprocessing import (CLUSTER_BINARY, CLUSTER_CATEGORICAL, CLUSTER_CYCLIC,
+from ..preprocessing import (CLUSTER_BINARY, CLUSTER_CATEGORICAL, CLUSTER_CYCLIC,
                             CLUSTER_LOG, CLUSTER_NUMERIC)
 
 BABY_WEIGHTS = {"full": 1.0, "reduced": 0.25, "removed": 0.0}

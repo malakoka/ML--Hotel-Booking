@@ -3,8 +3,8 @@ import unittest
 import numpy as np
 from scipy import sparse
 
-from hotel_booking.clustering_geometry import BLOCK_DISTANCE_LIMIT, FeatureWeights
-from hotel_booking.clustering_sensitivity import match_baby_rule, parameters_for_variant, partition_agreement
+from hotel_booking.clustering.geometry import BLOCK_DISTANCE_LIMIT, FeatureWeights
+from hotel_booking.clustering.sensitivity import match_baby_rule, parameters_for_variant, partition_agreement
 
 
 class ClusteringSensitivityTests(unittest.TestCase):

@@ -220,10 +220,10 @@ Keep full-H2 unsupervised work separate from supervised test-driven decisions.
 ## Files and Git review
 
 - `audit_clustering.py`: small command entry point.
-- `hotel_booking/clustering_audit.py`: source/split checks, extended fits,
+- `hotel_booking/clustering/audit.py`: source/split checks, extended fits,
   repeated samples, initialization and subset checks, plots and saved evidence.
 - `tests/test_clustering_audit.py`: elbow arithmetic and split-corruption checks.
-- `hotel_booking/clustering.py`: original baseline, with a chart-color fix so
+- `hotel_booking/clustering/__init__.py`: original baseline, with a chart-color fix so
   profile colors follow the cluster labels even if more than three are selected;
   generated reporting now points to this audit.
 - `outputs/clustering/audit/`: CSV tables, figures and machine-readable summary.

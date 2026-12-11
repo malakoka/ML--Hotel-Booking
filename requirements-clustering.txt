@@ -1,2 +1,0 @@
--r requirements.txt
-kmodes==0.12.2

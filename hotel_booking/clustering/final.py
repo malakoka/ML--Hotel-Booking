@@ -21,12 +21,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 from threadpoolctl import threadpool_limits
 
-from .clustering import SEED, plt, profile_clusters, sample_indices
-from .clustering_benchmark import SILHOUETTE_ROWS, THREAD_LIMIT, evaluate_labels, write_report
-from .clustering_methods import KMEANS_BASELINE
-from .clustering_stability_metrics import booking_rule_overlaps, stability_summary
-from .data import sha256
-from .preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
+from . import SEED, plt, profile_clusters, sample_indices
+from .benchmark import SILHOUETTE_ROWS, THREAD_LIMIT, evaluate_labels, write_report
+from .methods import KMEANS_BASELINE
+from .stability_metrics import booking_rule_overlaps, stability_summary
+from ..data import sha256
+from ..preprocessing import RAW_INPUTS, BookingFeatures, make_preprocessor
 
 DEFAULT_OUTPUT = Path("artifacts/clustering/final")
 MODEL_FILE = "segmentation.joblib"

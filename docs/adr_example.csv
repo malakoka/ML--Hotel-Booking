@@ -1,0 +1,2 @@
+LeadTime,ArrivalDateYear,ArrivalDateMonth,ArrivalDateDayOfMonth,StaysInWeekendNights,StaysInWeekNights,Adults,Children,Babies,IsRepeatedGuest,PreviousCancellations,PreviousBookingsNotCanceled,Company,Meal,MarketSegment,DistributionChannel,ReservedRoomType,Agent,CustomerType
+45,2017,July,20,1,2,2,0,0,0,0,0,NoCompany,BB,Online TA,TA/TO,A,9,Transient

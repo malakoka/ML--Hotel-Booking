@@ -8,7 +8,7 @@ import numpy as np
 from scipy import sparse
 
 from hotel_booking.clustering import internal_metrics
-from hotel_booking.clustering_benchmark import evaluate_labels, unseen_validation, write_report
+from hotel_booking.clustering.benchmark import evaluate_labels, unseen_validation, write_report
 from test_clustering import example_bookings
 
 
