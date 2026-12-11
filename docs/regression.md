@@ -8,6 +8,25 @@ edits may already be present. Use the results as an evaluation on this
 historical dataset. Real booking-time deployment needs data captured at
 booking creation.
 
+## Run predictions from a fresh checkout
+
+Set up the virtual environment and place the original City Hotel H2 file at
+`data/raw/H2.csv` as described in the [README](../README.md). In PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py analyze
+.\.venv\Scripts\python.exe main.py regression restore
+.\.venv\Scripts\python.exe main.py regression predict --input docs/adr_example.csv
+```
+
+`restore` fits the frozen, tuned CatBoost configuration once on the recorded
+training partition and stores the resulting pipeline under the ignored
+`artifacts/regression/study/restored/` directory. It leaves the published
+metrics and selection record intact. The CLI and app reuse the pipeline on
+later requests. To restore another configuration, pass its ID from
+`regression compare` using `--model` with both `restore` and `predict`.
+
 ## Reproduce the run
 
 From the repository root in PowerShell:
@@ -36,6 +55,27 @@ the predictions to a new file. `--model` selects a saved configuration by the
 ID shown in the comparison, e.g. `linear_regression__baseline`. The default
 loads the model selected before final evaluation and makes predictions without
 fitting anything.
+
+## Use the predictor in the app
+
+Create one predictor per saved model at app startup and reuse it for requests.
+It accepts a dictionary for one booking or a DataFrame for a batch. Pass the
+19 original booking fields. The saved pipeline handles preprocessing, and the
+predictor returns one `predicted_ADR` per row in the original order.
+
+```python
+import pandas as pd
+from hotel_booking.regression.regression_core import RegressionPredictor
+
+predictor = RegressionPredictor()
+booking = pd.read_csv("docs/adr_example.csv").iloc[0].to_dict()
+adr = predictor.predict(booking)["predicted_ADR"].iat[0]
+```
+
+Supply `name="reproduction"` (or your chosen run name) when loading locally generated
+pipelines from that run. An explicit `model="knn__tuned"` selects the saved KNN
+instead of the default. See the [example booking](adr_example.csv) for the
+input fields.
 
 ## Data, features and leakage audit
 
