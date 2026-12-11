@@ -10,10 +10,11 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from . import ROOT, load_partition, read_records, scores, target
+from . import ROOT, load_partition, scores, target
 from .comparison import dataset_fingerprints, digest, load_pipeline, read_selection, run_paths, write_json
 from ..data import ARTICLE_URL, MONTHS, NUMERIC, SCHEMA, canonicalize, quality_flags
-from ..preprocessing import EXCLUSIONS, RAW_INPUTS
+from .regression_core import booking_inputs, predict_bookings as predict_bookings
+from ..preprocessing import EXCLUSIONS
 
 LATE_INPUTS = {
     "IsCanceled", "ReservationStatus", "ReservationStatusDate", "AssignedRoomType",
@@ -218,7 +219,7 @@ def evaluate_study(root=ROOT, name="study"):
     if dataset_fingerprints(root) != selection["dataset_sha256"]:
         raise ValueError("The shared split or development files differ from the frozen run.")
     records, provenance = load_partition(root, "test")
-    x, y = records[RAW_INPUTS], target(records)
+    x, y = booking_inputs(records), target(records)
     tests = []
     for row in selection["models"]:
         with threadpool_limits(limits=2):
@@ -345,28 +346,3 @@ def write_report(output, selection, final, table):
         "",
     ])
     (output / "report.md").write_text("\n".join(lines), encoding="utf-8")
-
-
-def predict_bookings(path, root=ROOT, name="study", model=None):
-    """Predict ADR in input row order from a verified saved model."""
-    _, artifacts, selection = read_selection(root, name)
-    choice = model or selection["selected"]
-    by_id = {row["id"]: row for row in selection["models"]}
-    if choice.startswith("knn__"):
-        from .nearest_neighbors import read_knn_selection
-
-        _, artifacts, supplementary = read_knn_selection(root, name)
-        by_id = {row["id"]: row for row in supplementary["models"]}
-    if choice not in by_id:
-        raise ValueError(f"Unknown saved model {choice!r}. Available: {', '.join(by_id)}")
-    records = read_records(path)
-    missing = [column for column in RAW_INPUTS if column not in records]
-    if missing:
-        raise ValueError(f"Missing booking columns: {', '.join(missing)}")
-    if records.empty:
-        raise ValueError("Provide at least one booking.")
-    predicted = load_pipeline(artifacts, by_id[choice]).predict(records[RAW_INPUTS])
-    result = pd.DataFrame({"predicted_ADR": predicted})
-    if "source_row_id" in records:
-        result.insert(0, "source_row_id", records["source_row_id"])
-    return result

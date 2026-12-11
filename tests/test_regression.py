@@ -1,15 +1,22 @@
 """Regression tests use synthetic bookings; no H2 or final test data required."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import joblib
 import numpy as np
 import pandas as pd
 
 from hotel_booking.preprocessing import BookingFeatures, CATEGORICAL, RAW_INPUTS
 from hotel_booking.regression import (MODEL_DIR, evaluate, features, fingerprint,
                                       load_model, load_partition, main, target, train)
+from hotel_booking.regression.comparison import digest, run_paths, write_json
+from hotel_booking.regression.linear_regression import build_pipeline
+from hotel_booking.regression.model_restore import restore_model
+from hotel_booking.regression.regression_core import RegressionPredictor, booking_inputs, predict_bookings
 
 
 def bookings(count=60):
@@ -112,6 +119,92 @@ class RegressionTests(unittest.TestCase):
             metadata_path.write_text(json.dumps(metadata))
             with self.assertRaisesRegex(ValueError, "groups crossing"):
                 load_partition(root, "train")
+
+
+class RegressionCoreTests(unittest.TestCase):
+    def test_booking_inputs_use_shared_order_and_reject_missing_fields(self):
+        records = bookings(4)
+        ordered = booking_inputs(records[records.columns[::-1]])
+        self.assertEqual(list(ordered.columns), RAW_INPUTS)
+        with self.assertRaisesRegex(ValueError, "Missing booking columns: LeadTime"):
+            booking_inputs(records.drop(columns="LeadTime"))
+        with self.assertRaisesRegex(ValueError, "Provide at least one booking"):
+            booking_inputs(records.iloc[:0])
+
+    def test_saved_predictor_accepts_app_inputs_and_loads_once(self):
+        records = bookings(12)
+        pipeline = build_pipeline().fit(booking_inputs(records), target(records))
+        batch = records.iloc[[2, 0]].copy()
+        expected = pipeline.predict(booking_inputs(batch))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output, artifacts = run_paths(root, "study")
+            output.mkdir(parents=True)
+            artifacts.mkdir(parents=True)
+            path = artifacts / "linear_regression__baseline.joblib"
+            joblib.dump(pipeline, path)
+            row = {"id": "linear_regression__baseline", "file": path.name, "sha256": digest(path)}
+            write_json(output / "selection.json", {"selected": row["id"], "models": [row]})
+
+            with patch("hotel_booking.regression.comparison.joblib.load", wraps=joblib.load) as load:
+                predictor = RegressionPredictor(root)
+                self.assertEqual(predictor.model_id, row["id"])
+                result = predictor.predict(batch)
+                self.assertEqual(list(result.index), list(batch.index))
+                self.assertEqual(list(result["source_row_id"]), [2, 0])
+                np.testing.assert_allclose(result["predicted_ADR"], expected)
+
+                form = batch.iloc[0].to_dict()
+                form["ADR"] = 99999
+                self.assertAlmostEqual(predictor.predict(form)["predicted_ADR"].iat[0], expected[0])
+                with self.assertRaises(ValueError):
+                    predictor.predict(dict(form, Adults=-1))
+                self.assertEqual(load.call_count, 1)
+
+            csv_path = root / "bookings.csv"
+            batch.to_csv(csv_path, index=False)
+            prediction = predict_bookings(csv_path, root, model=row["id"])
+            np.testing.assert_allclose(prediction["predicted_ADR"], expected)
+
+
+    def test_frozen_model_restores_from_training_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture(root)
+            (root / "data/processed/validation.csv").unlink()
+            train_path = root / "data/processed/train.csv"
+            original_bytes = train_path.read_bytes()
+            unix_bytes = original_bytes.replace(b"\r\n", b"\n")
+            alternate = unix_bytes if unix_bytes != original_bytes else unix_bytes.replace(b"\n", b"\r\n")
+            output, artifacts = run_paths(root, "study")
+            output.mkdir(parents=True)
+            row = {
+                "id": "linear_regression__baseline", "model": "linear_regression", "stage": "baseline",
+                "changes": {}, "model_parameters": build_pipeline().named_steps["model"].get_params(),
+                "file": "linear_regression__baseline.joblib", "sha256": "original-artifact-not-present",
+            }
+            path = output / "selection.json"
+            write_json(path, {"selected": row["id"], "models": [row], "dataset_sha256": {
+                "data/processed/train.csv": hashlib.sha256(alternate).hexdigest(),
+                "artifacts/split/assignments.csv": digest(root / "artifacts/split/assignments.csv"),
+                "artifacts/split/metadata.json": digest(root / "artifacts/split/metadata.json"),
+            }})
+            frozen = path.read_bytes()
+
+            with self.assertRaisesRegex(FileNotFoundError, "regression restore"):
+                RegressionPredictor(root)
+            train_path.write_bytes(original_bytes.replace(b"60.0", b"61.0", 1))
+            self.assertNotEqual(train_path.read_bytes(), original_bytes)
+            with self.assertRaisesRegex(ValueError, "differs from the frozen study"):
+                restore_model(root)
+            train_path.write_bytes(original_bytes)
+
+            restored = restore_model(root)
+            self.assertEqual(restored, artifacts / "restored" / row["file"])
+            self.assertEqual(restore_model(root), restored)
+            self.assertEqual(path.read_bytes(), frozen)
+            self.assertFalse((root / "data/holdout").exists())
+            self.assertEqual(len(RegressionPredictor(root).predict(bookings(2))), 2)
 
 
 if __name__ == "__main__":
