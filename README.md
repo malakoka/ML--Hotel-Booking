@@ -1,5 +1,16 @@
 # City Hotel (H2): preprocessing and exploratory analysis
 
+## Application
+
+A local web application wraps every result (prediction, comparison, tuning, clustering, PCA/LDA, leakage audit):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv\Scripts\python.exe run_app.py
+```
+
+Setup on a new machine, the pre-demo check (`run_app.py --check`) and how to extend it are in [docs/app.md](docs/app.md).
+
 ## Final clustering and inference
 
 The final segmentation is K-Means with three clusters, seed 42, ten restarts,

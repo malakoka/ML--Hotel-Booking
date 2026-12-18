@@ -1,0 +1,116 @@
+[app]
+title = "Hotel Intelligence Console"
+subtitle = "CSE382 · City Hotel (H2)"
+repository = "https://github.com/malakoka/ML--Hotel-Booking"
+
+# Toggle a feature off here; its folder is then never imported.
+[features.overview]
+enabled = true
+
+# Final ADR study: pipelines are served from the first run in `runs` that has them; `report` is the committed frozen study.
+[regression]
+runs = ["study", "reproduction"]
+report = "study"
+
+# Human names for the final K-Means clusters; edit if the segmentation is refit.
+[clustering.segments.0]
+name = "Family trips"
+blurb = "Bookings with children; mid-range lead time (about 64 days) and a 3-night median stay."
+
+[clustering.segments.1]
+name = "Early planners"
+blurb = "Booked about 110 days ahead, mostly online travel agents, 3-night median stay."
+
+[clustering.segments.2]
+name = "Last-minute stays"
+blurb = "Booked about 13 days ahead for short stays, often a single adult."
+
+# Locally generated artifacts shown in the health panel. `path` may contain globs.
+[[artifacts]]
+id = "split"
+label = "Shared train/validation/test split"
+task = "data"
+path = "artifacts/split/assignments.csv"
+hint = "python prepare.py"
+
+[[artifacts]]
+id = "preprocessing"
+label = "Fitted preprocessing pipelines"
+task = "data"
+path = "artifacts/preprocessing/*.joblib"
+hint = "python prepare.py"
+
+[[artifacts]]
+id = "regression_model"
+label = "ADR models (final regression study)"
+task = "regression"
+path = "artifacts/regression/**/catboost__tuned.joblib"
+hint = "python main.py regression restore"
+
+[[artifacts]]
+id = "classification_model"
+label = "Cancellation model (Random Forest)"
+task = "classification"
+path = "artifacts/classification/final_pipeline.joblib"
+hint = "See docs/classification.md, Artifact Setup"
+
+[[artifacts]]
+id = "classification_metadata"
+label = "Cancellation model fingerprint"
+task = "classification"
+path = "artifacts/classification/metadata.json"
+hint = "python -m hotel_booking.classification_predict register"
+
+[[artifacts]]
+id = "clustering_final"
+label = "Final segmentation run (K-Means, k=3)"
+task = "clustering"
+path = "artifacts/clustering/final/run-*"
+hint = "python -m hotel_booking.clustering.final fit --stability-report <report.json>"
+
+[[artifacts]]
+id = "pca_lda"
+label = "PCA/LDA experiment results"
+task = "dimensionality"
+path = "outputs/pca_lda/summary.json"
+hint = "python -m hotel_booking.pca_lda"
+
+# Maintenance commands the Model Lab may run. Fixed arguments only; nothing is taken from the browser.
+[[jobs]]
+id = "regression_restore"
+label = "Restore deployed ADR model"
+task = "regression"
+description = "Refits the frozen, tuned CatBoost configuration once on the recorded training partition. Fast; the test set is never read."
+args = ["main.py", "regression", "restore"]
+reloads = ["adr"]
+
+[[jobs]]
+id = "regression_train"
+label = "Train final ADR study"
+task = "regression"
+description = "Screens, tunes and saves linear, CatBoost and tree models on train and validation only; the test set is never read. Takes about 20 minutes and runs once per run name."
+args = ["main.py", "regression", "--run", "reproduction", "train"]
+reloads = ["adr"]
+
+[[jobs]]
+id = "regression_train_knn"
+label = "Train KNN supplement"
+task = "regression"
+description = "Tunes the supplementary K-Nearest Neighbors regressor on the same grouped folds. Run after the main study."
+args = ["main.py", "regression", "--run", "reproduction", "train-knn"]
+reloads = ["adr"]
+
+[[jobs]]
+id = "clustering_refit"
+label = "Refit segmentation"
+task = "clustering"
+description = "Refits the locked three-cluster K-Means on all H2 bookings and rebuilds the interactive cluster map."
+args = ["-m", "app.backend.features.clustering.refit"]
+reloads = ["clustering"]
+
+[[artifacts]]
+id = "clustering_app"
+label = "Segmentation model for the segment finder"
+task = "clustering"
+path = "artifacts/clustering/app/segmentation.joblib"
+hint = "python -m app.backend.features.clustering.refit"
