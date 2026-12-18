@@ -79,7 +79,7 @@ export function BookingForm({ schemaPath, onChange, locked }: { schemaPath: stri
                           <input
                             type="range"
                             min={field.min}
-                            max={field.name === "LeadTime" ? 500 : Math.min(field.max!, 100)}
+                            max={field.name === "LeadTime" ? 500 : field.min! > 100 ? field.max : Math.min(field.max!, 100)}
                             value={Number(values[field.name] ?? 0)}
                             onChange={(e) => set(field.name, Number(e.target.value))}
                             className="h-1 flex-1 cursor-pointer accent-[var(--accent)]"
