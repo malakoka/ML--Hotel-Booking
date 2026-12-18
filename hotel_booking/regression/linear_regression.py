@@ -6,7 +6,8 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
 
 from . import ROOT, load_partition, target
-from ..preprocessing import RAW_INPUTS, make_preprocessor
+from .regression_core import booking_inputs
+from ..preprocessing import make_preprocessor
 
 
 def load_training_data(root=ROOT):
@@ -23,7 +24,7 @@ def load_training_data(root=ROOT):
     if groups.isna().any():
         raise ValueError("Every training booking must have a shared group ID.")
 
-    x_train = records[RAW_INPUTS].copy()
+    x_train = booking_inputs(records)
     y_train = pd.Series(target(records), index=records.index, name="ADR")
     return x_train, y_train, groups
 

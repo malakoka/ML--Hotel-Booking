@@ -16,7 +16,7 @@ from .comparison import (
     read_selection, run_paths, search_and_fit, write_json,
 )
 from .linear_regression import load_training_data
-from ..preprocessing import RAW_INPUTS
+from .regression_core import booking_inputs
 
 
 def knn_paths(root, name):
@@ -56,7 +56,7 @@ def train_knn(root=ROOT, name="study"):
     output.mkdir(parents=True, exist_ok=True)
     artifacts.mkdir(parents=True, exist_ok=True)
     rows = search_and_fit("knn", lambda: candidate_pipelines()["knn"], None,
-                          x_train, y_train, folds, (validation[RAW_INPUTS], target(validation)),
+                          x_train, y_train, folds, (booking_inputs(validation), target(validation)),
                           output, artifacts)
     if dataset_fingerprints(root) != fingerprints:
         raise ValueError("The development data changed while KNN was running.")
@@ -97,7 +97,7 @@ def evaluate_knn(root=ROOT, name="study"):
         if provenance != earlier["test_provenance"]:
             raise ValueError("KNN must use the same test partition as the original study.")
 
-    x, y = records[RAW_INPUTS], target(records)
+    x, y = booking_inputs(records), target(records)
     tests = []
     for row in supplementary["models"]:
         with threadpool_limits(limits=2):

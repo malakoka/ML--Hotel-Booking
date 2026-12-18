@@ -16,6 +16,8 @@ def configure(parser):
     commands.add_parser("train-knn", help="Tune KNN on the original study's grouped folds")
     commands.add_parser("evaluate-knn", help="Score the frozen KNN supplement on the shared test set")
     commands.add_parser("compare", help="Show the development and available final test results")
+    restore = commands.add_parser("restore", help="Recreate a saved pipeline from its frozen settings")
+    restore.add_argument("--model", help="Saved configuration ID. Defaults to the frozen deployment choice")
     predict = commands.add_parser("predict", help="Load a saved model and predict ADR from a CSV")
     predict.add_argument("--input", type=Path, required=True, help="CSV with the original booking columns")
     predict.add_argument("--output", type=Path, help="Write predictions to a new CSV")
@@ -45,13 +47,15 @@ def dispatch(args, root=ROOT):
         print(json.dumps(evaluate_knn(root, args.run), indent=2))
         return
 
-    from .diagnostics import evaluate_study, predict_bookings, training_audit
+    if args.action == "restore":
+        from .model_restore import restore_model
 
-    if args.action == "audit":
-        print(json.dumps(training_audit(root, args.run), indent=2))
-    elif args.action == "evaluate":
-        print(json.dumps(evaluate_study(root, args.run), indent=2))
-    elif args.action == "predict":
+        print(f"Saved pipeline available at {restore_model(root, args.run, args.model)}.")
+        return
+
+    if args.action == "predict":
+        from .regression_core import predict_bookings
+
         if args.output and args.output.exists():
             raise ValueError("Choose a new output path for the predictions.")
         predictions = predict_bookings(args.input, root, args.run, args.model)
@@ -62,6 +66,13 @@ def dispatch(args, root=ROOT):
             print(f"Wrote {len(predictions)} ADR predictions to {args.output}.")
         else:
             print(predictions.to_csv(index=False, lineterminator="\n"), end="")
+        return
+
+    if args.action in {"audit", "evaluate"}:
+        from .diagnostics import evaluate_study, training_audit
+
+        result = training_audit(root, args.run) if args.action == "audit" else evaluate_study(root, args.run)
+        print(json.dumps(result, indent=2))
     else:
         import pandas as pd
 

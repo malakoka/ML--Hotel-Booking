@@ -23,6 +23,7 @@ from threadpoolctl import threadpool_limits
 
 from . import ROOT, features, load_partition, scores, target
 from .linear_regression import build_pipeline, load_training_data
+from .regression_core import booking_inputs
 from ..preprocessing import CATEGORICAL, RAW_INPUTS, make_preprocessor
 
 SEED = 42
@@ -248,7 +249,7 @@ def train_study(root=ROOT, name="study"):
     start_data = dataset_fingerprints(root)
     x_train, y_train, groups = load_training_data(root)
     validation_records, _ = load_partition(root, "validation")
-    validation = validation_records[RAW_INPUTS], target(validation_records)
+    validation = booking_inputs(validation_records), target(validation_records)
     folds = list(GroupKFold(5, shuffle=True, random_state=SEED).split(x_train, y_train, groups))
     export_folds(output, folds, groups)
     print("Training and validation verified. Screening the third regression family.", flush=True)
