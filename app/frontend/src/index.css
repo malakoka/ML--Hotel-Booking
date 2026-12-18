@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+}
+
+:root[data-theme="dark"] {
+  --bg: #07070f;
+  --panel: rgba(255, 255, 255, 0.045);
+  --line: rgba(255, 255, 255, 0.09);
+  --fg: #eef0ff;
+  --muted: #8f93b5;
+  --glow: 0.35;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f4f5fb;
+  --panel: rgba(255, 255, 255, 0.75);
+  --line: rgba(20, 20, 60, 0.1);
+  --fg: #14142b;
+  --muted: #62668a;
+  --glow: 0.18;
+  color-scheme: light;
+}
+
+/* Accent per feature; chosen by the manifest's `accent` token. */
+[data-accent="violet"] { --accent: #8b5cf6; --accent-2: #22d3ee; }
+[data-accent="cyan"] { --accent: #22d3ee; --accent-2: #6366f1; }
+[data-accent="emerald"] { --accent: #10b981; --accent-2: #22d3ee; }
+[data-accent="amber"] { --accent: #f59e0b; --accent-2: #f43f5e; }
+[data-accent="rose"] { --accent: #f43f5e; --accent-2: #f59e0b; }
+[data-accent="sky"] { --accent: #38bdf8; --accent-2: #a78bfa; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 15% -10%, color-mix(in srgb, var(--accent) calc(var(--glow) * 100%), transparent), transparent 60%),
+    radial-gradient(50rem 36rem at 95% 5%, color-mix(in srgb, var(--accent-2) calc(var(--glow) * 100%), transparent), transparent 60%),
+    radial-gradient(40rem 30rem at 60% 110%, color-mix(in srgb, var(--accent) calc(var(--glow) * 60%), transparent), transparent 60%);
+  transition: background 0.6s ease;
+}
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.5);
+}
+
+.text-gradient {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--panel) 25%, var(--line) 50%, var(--panel) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
